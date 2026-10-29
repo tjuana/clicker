@@ -42,6 +42,27 @@ async function lightCycleLobby(roomId: string, bots = 3, speed = 20): Promise<Cl
   return host;
 }
 
+/**
+ * Longer than anything a test waits for. The suite's round is 200 ms: a light-cycle round ends on
+ * the clock alone, about half a second after `start`, and on a loaded machine a test that needs the
+ * round live — to join it, to see it tick — can come too late, or the round can end before its first
+ * tick. A room this long is live for as long as the test runs; once its sockets close the room
+ * ends the round itself as deserted.
+ */
+const LONG_ROUND_MS = 60_000;
+
+/** Runs `body` with rounds `ms` long. The room reads it when it is made, so only rooms `body` makes. */
+async function withRound<T>(ms: number, body: () => Promise<T>): Promise<T> {
+  const mutableEnv = env as unknown as { ROUND_MS: string };
+  const original = mutableEnv.ROUND_MS;
+  mutableEnv.ROUND_MS = String(ms);
+  try {
+    return await body();
+  } finally {
+    mutableEnv.ROUND_MS = original;
+  }
+}
+
 function storedState(roomId: string): Promise<RoomState | undefined> {
   const stub = env.Room.get(env.Room.idFromName(roomId));
   return runInDurableObject(stub, (_instance, state) => state.storage.get<RoomState>('state'));
@@ -155,7 +176,7 @@ describe('a light-cycle room over websocket', () => {
 
   it('gives a player who joins mid-round the whole round right after the welcome', async () => {
     const roomId = generateId();
-    const host = await lightCycleLobby(roomId);
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(roomId));
     host.send({ type: 'start' });
     await host.waitFor(isUnderway);
 
@@ -195,7 +216,7 @@ describe('a light-cycle room over websocket', () => {
 
   it('sends everyone the whole round again when a bike joins mid-round', async () => {
     const roomId = generateId();
-    const host = await lightCycleLobby(roomId);
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(roomId));
     const guest = await connect(roomId);
     guest.send({ type: 'join', playerId: generateId(), name: 'Боря' });
     await guest.waitFor(isWelcome);
@@ -320,10 +341,20 @@ describe('a light-cycle room over websocket', () => {
   });
 
   it('ends with light-cycle results, after which nothing more is streamed', async () => {
-    const host = await lightCycleLobby(generateId());
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(generateId()));
     host.send({ type: 'start' });
+    await host.waitFor(isDelta);
 
-    const over = await host.waitFor(isOver);
+    // The round ends when the room's clock passes its end, so the test moves the clock instead of
+    // waiting: the next tick finds the round over. The room shares this isolate's `Date.now`.
+    const realNow = Date.now;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 2 * LONG_ROUND_MS);
+    let over: Snapshot;
+    try {
+      over = await host.waitFor(isOver);
+    } finally {
+      clock.mockRestore();
+    }
 
     expect(over.mode).toBe('cycles');
     expect(over.data).toEqual({
@@ -333,6 +364,8 @@ describe('a light-cycle room over websocket', () => {
     });
     const before = host.received.filter(isDelta).length;
     expect(before).toBeGreaterThan(0);
+    // An absence can only be watched for a while: six ticks of it. A wait too short could only
+    // miss a delta, never invent one, so this window cannot make the test fail by timing.
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(host.received.filter(isDelta)).toHaveLength(before);
   });
@@ -562,14 +595,7 @@ describe('walls on a key in a running light-cycle room', () => {
   // ticks, a release and a refill all fit in it would be a race against the clock. This room is
   // given a long round instead, read when the room is made, so the test waits only for messages.
   it('lights the bike and spends its energy while the key is held, and refills it after', async () => {
-    const mutableEnv = env as unknown as { ROUND_MS: string };
-    const original = mutableEnv.ROUND_MS;
-    mutableEnv.ROUND_MS = '5000';
-    try {
-      await holdAndRelease();
-    } finally {
-      mutableEnv.ROUND_MS = original;
-    }
+    await withRound(5000, holdAndRelease);
   });
 
   async function holdAndRelease(): Promise<void> {
