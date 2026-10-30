@@ -13,6 +13,18 @@ function replay(field: Uint16Array, changes: TickChanges): Uint16Array {
   return rebuilt;
 }
 
+/**
+ * The first cell where two fields differ, or -1. A loop, not `toEqual`: the whole-games test
+ * compares a field of thousands of cells after each of 3200 ticks, and `Array.from` with `toEqual`
+ * took nine tenths of its time — two seconds here, past the five-second limit on a CI runner. The
+ * steps themselves take a tenth of a second.
+ */
+function firstDifference(a: Uint16Array, b: Uint16Array): number {
+  if (a.length !== b.length) return Math.min(a.length, b.length);
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return i;
+  return -1;
+}
+
 function livingHeads(state: CyclesState): number[] {
   return state.bikes.flatMap((bike) =>
     bike.alive
@@ -119,7 +131,7 @@ describe('what a tick reports', () => {
         }
         const { state: after, changes } = step(state, config);
         const where = `seed ${seed}, tick ${tick}`;
-        expect(Array.from(replay(state.field, changes)), where).toEqual(Array.from(after.field));
+        expect(firstDifference(replay(state.field, changes), after.field), where).toBe(-1);
         expect(changes.heads, where).toEqual(livingHeads(after));
         state = after;
       }
