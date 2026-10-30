@@ -7,13 +7,16 @@ import {
   type Client,
   connect,
   type Delta,
+  endRound,
   type Full,
   isDelta,
   isError,
   isFull,
   isSnapshot,
   isWelcome,
+  LONG_ROUND_MS,
   type Snapshot,
+  withRound,
 } from './support';
 
 const isRunning = (message: Parameters<typeof isSnapshot>[0]): message is Snapshot =>
@@ -40,27 +43,6 @@ async function lightCycleLobby(roomId: string, bots = 3, speed = 20): Promise<Cl
       isSnapshot(message) && message.players.filter((player) => player.bot).length === bots,
   );
   return host;
-}
-
-/**
- * Longer than anything a test waits for. The suite's round is 200 ms: a light-cycle round ends on
- * the clock alone, about half a second after `start`, and on a loaded machine a test that needs the
- * round live — to join it, to see it tick — can come too late, or the round can end before its first
- * tick. A room this long is live for as long as the test runs; once its sockets close the room
- * ends the round itself as deserted.
- */
-const LONG_ROUND_MS = 60_000;
-
-/** Runs `body` with rounds `ms` long. The room reads it when it is made, so only rooms `body` makes. */
-async function withRound<T>(ms: number, body: () => Promise<T>): Promise<T> {
-  const mutableEnv = env as unknown as { ROUND_MS: string };
-  const original = mutableEnv.ROUND_MS;
-  mutableEnv.ROUND_MS = String(ms);
-  try {
-    return await body();
-  } finally {
-    mutableEnv.ROUND_MS = original;
-  }
 }
 
 function storedState(roomId: string): Promise<RoomState | undefined> {
@@ -345,16 +327,7 @@ describe('a light-cycle room over websocket', () => {
     host.send({ type: 'start' });
     await host.waitFor(isDelta);
 
-    // The round ends when the room's clock passes its end, so the test moves the clock instead of
-    // waiting: the next tick finds the round over. The room shares this isolate's `Date.now`.
-    const realNow = Date.now;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 2 * LONG_ROUND_MS);
-    let over: Snapshot;
-    try {
-      over = await host.waitFor(isOver);
-    } finally {
-      clock.mockRestore();
-    }
+    const over = await endRound(host);
 
     expect(over.mode).toBe('cycles');
     expect(over.data).toEqual({
@@ -371,23 +344,23 @@ describe('a light-cycle room over websocket', () => {
   });
 
   it('sends a snapshot for the room changing, not for every tick or input', async () => {
-    const host = await lightCycleLobby(generateId());
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(generateId()));
     host.send({ type: 'start' });
     await host.waitFor(isRunning);
     const snapshotsBefore = host.received.filter(isSnapshot).length;
 
     for (let i = 0; i < 5; i += 1)
       host.send({ type: 'input', input: { type: 'turn', side: 'left' } });
-    await host.waitFor(isOver);
+    await host.waitFor((message): message is Delta => isDelta(message) && message.t >= 4);
+    await endRound(host);
 
     // The results are the only room change left in the round; a snapshot timer would add several.
     expect(host.received.filter(isSnapshot).length - snapshotsBefore).toBe(1);
-    expect(host.received.filter(isDelta).length).toBeGreaterThan(3);
   });
 
   it('writes nothing to storage for a tick', async () => {
     const roomId = generateId();
-    const host = await lightCycleLobby(roomId);
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(roomId));
     host.send({ type: 'start' });
     await host.waitFor(isRunning);
 
@@ -421,12 +394,33 @@ describe('a light-cycle room over websocket', () => {
 describe('the speed of a light-cycle room', () => {
   const lobbyAt = (speed: number) => lightCycleLobby(generateId(), 1, speed);
 
-  /** Deltas a whole round streams: the ticks that went by, which is what the speed decides. */
-  async function ticksOfARound(speed: number): Promise<number> {
-    const host = await lobbyAt(speed);
-    host.send({ type: 'start' });
-    await host.waitFor(isOver);
-    return host.received.filter(isDelta).length;
+  /**
+   * The steps a room at `speed` takes in `ms` of its own clock. The room steps when its clock says
+   * a tick is owed, and this holds the clock still from before the round, so the count is the
+   * room's arithmetic: counting the ticks of a real round counted the machine's load as well.
+   */
+  async function ticksIn(speed: number, ms: number): Promise<number> {
+    const host = await withRound(LONG_ROUND_MS, () => lobbyAt(speed));
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(Date.now());
+      host.send({ type: 'start' });
+      const countdown = await host.waitFor(
+        (message): message is Snapshot => isSnapshot(message) && message.phase === 'countdown',
+      );
+      const goAt = countdown.round?.goAt as number;
+      clock.mockReturnValue(goAt);
+      await host.waitFor(isRunning);
+      clock.mockReturnValue(goAt + ms);
+      // The owed steps run in one wake; a resync sent after the first of them is answered after
+      // the last, with the tick they reached.
+      await host.waitFor(isDelta);
+      host.send({ type: 'resync' });
+      return (await host.waitFor((message): message is Full => isFull(message) && message.tick > 0))
+        .tick;
+    } finally {
+      clock.mockRestore();
+    }
   }
 
   it('tells the client how long a tick lasts, and what the host chose', async () => {
@@ -493,12 +487,9 @@ describe('the speed of a light-cycle room', () => {
   });
 
   it('makes the room tick at the new pace, not the one the room was created with', async () => {
-    const slow = await ticksOfARound(8);
-    const fast = await ticksOfARound(20);
-
-    // 8 against 20 cells a second: two and a half times the ticks. Far from the threshold, so
-    // the scheduler's jitter does not matter.
-    expect(fast).toBeGreaterThan(slow * 2);
+    // 325 ms is 2.6 ticks of 125 ms and 6.5 of 50 ms: off every tick's edge, so exact.
+    expect(await ticksIn(8, 325)).toBe(2);
+    expect(await ticksIn(20, 325)).toBe(6);
   });
 
   it('answers not_host to a guest and not_supported to the clicker', async () => {

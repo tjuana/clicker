@@ -1,6 +1,7 @@
 import { SELF } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { PROTOCOL_VERSION, parseServerMessage, type ServerMessage } from '@clicker/protocol';
-import { afterEach, expect } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
 export type Snapshot = Extract<ServerMessage, { type: 'snapshot' }>;
 export type Welcome = Extract<ServerMessage, { type: 'welcome' }>;
@@ -14,6 +15,8 @@ export type RaceDelta = Extract<ServerMessage, { type: 'delta'; mode: 'race' }>;
 export const isWelcome = (message: ServerMessage): message is Welcome => message.type === 'welcome';
 export const isSnapshot = (message: ServerMessage): message is Snapshot =>
   message.type === 'snapshot';
+export const isResults = (message: ServerMessage): message is Snapshot =>
+  message.type === 'snapshot' && message.phase === 'results';
 export const isError = (message: ServerMessage): message is ServerError => message.type === 'error';
 export const isFull = (message: ServerMessage): message is Full =>
   message.type === 'full' && message.mode === 'cycles';
@@ -54,11 +57,12 @@ export class Client {
     predicate: (message: ServerMessage) => message is T,
     timeoutMs = 2000,
   ): Promise<T> {
-    const deadline = Date.now() + timeoutMs;
+    // Not `Date.now`: tests hold the room's clock still or move it, and this one must keep running.
+    const deadline = performance.now() + timeoutMs;
     for (;;) {
       const found = this.received.find(predicate);
       if (found !== undefined) return found;
-      if (Date.now() > deadline) {
+      if (performance.now() > deadline) {
         throw new Error(`timed out; received: ${JSON.stringify(this.received)}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -89,4 +93,38 @@ export async function connect(roomId: string): Promise<Client> {
   const client = new Client(socket);
   openClients.add(client);
   return client;
+}
+
+/**
+ * Longer than anything a test waits for. The suite's round is 200 ms and ends on the clock, about
+ * half a second after `start`: on a loaded machine a test that needs the round live — to join it,
+ * click in it, see it tick — can come too late, or the round can end before its first tick. A
+ * round this long is live for as long as the test runs, and `endRound` ends it when the test says.
+ */
+export const LONG_ROUND_MS = 60_000;
+
+/** Runs `body` with rounds `ms` long. The room reads it when it is made, so only rooms `body` makes. */
+export async function withRound<T>(ms: number, body: () => Promise<T>): Promise<T> {
+  const mutableEnv = env as unknown as { ROUND_MS: string };
+  const original = mutableEnv.ROUND_MS;
+  mutableEnv.ROUND_MS = String(ms);
+  try {
+    return await body();
+  } finally {
+    mutableEnv.ROUND_MS = original;
+  }
+}
+
+/**
+ * Ends a `LONG_ROUND_MS` round by moving the room's clock past it instead of waiting for it: the
+ * room shares this isolate's `Date.now`, and its next beat or step finds the round over.
+ */
+export async function endRound(client: Client): Promise<Snapshot> {
+  const realNow = Date.now;
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 2 * LONG_ROUND_MS);
+  try {
+    return await client.waitFor(isResults);
+  } finally {
+    clock.mockRestore();
+  }
 }

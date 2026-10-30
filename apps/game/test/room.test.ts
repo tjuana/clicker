@@ -3,7 +3,17 @@ import { env } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, type RoomState } from '@clicker/game';
 import { generateId, PROTOCOL_VERSION } from '@clicker/protocol';
 import { describe, expect, it } from 'vitest';
-import { connect, isError, isSnapshot, isWelcome, type Snapshot } from './support';
+import {
+  connect,
+  endRound,
+  isError,
+  isResults,
+  isSnapshot,
+  isWelcome,
+  LONG_ROUND_MS,
+  type Snapshot,
+  withRound,
+} from './support';
 
 const isRunningSnapshot = (message: Parameters<typeof isSnapshot>[0]): message is Snapshot =>
   isSnapshot(message) && message.phase === 'running';
@@ -65,14 +75,14 @@ describe('room over websocket', () => {
   it('plays a whole round and agrees on the winner in both clients', async () => {
     const roomId = generateId();
     const hostKey = generateId();
-    const host = await connect(roomId);
+    const host = await withRound(LONG_ROUND_MS, () => connect(roomId));
     const guest = await connect(roomId);
 
     host.send({ type: 'join', playerId: generateId(), name: 'Аня', hostKey });
     guest.send({ type: 'join', playerId: generateId(), name: 'Боря' });
     const hostWelcome = await host.waitFor(isWelcome);
     expect(hostWelcome.isHost).toBe(true);
-    await guest.waitFor(isWelcome);
+    const guestWelcome = await guest.waitFor(isWelcome);
 
     host.send({ type: 'start' });
 
@@ -84,11 +94,17 @@ describe('room over websocket', () => {
       guest.send({ type: 'input', input: { type: 'click' } });
     }
     host.send({ type: 'input', input: { type: 'click' } });
+    // Every click is in before the round ends: the round waits for the test, not the other way.
+    await host.waitFor(
+      (message): message is Snapshot =>
+        isSnapshot(message) &&
+        message.mode === 'clicker' &&
+        message.data.scores[guestWelcome.you] === 5 &&
+        message.data.scores[hostWelcome.you] === 1,
+    );
 
-    const hasResults = (message: Parameters<typeof isSnapshot>[0]): message is Snapshot =>
-      isSnapshot(message) && message.data.results !== null;
-    const results = await host.waitFor(hasResults);
-    const guestResults = await guest.waitFor(hasResults);
+    const results = await endRound(host);
+    const guestResults = await guest.waitFor(isResults);
 
     expect(results.data.results?.[0]).toMatchObject({ name: 'Боря', clicks: 5, rank: 1 });
     expect(guestResults.data.results).toEqual(results.data.results);
