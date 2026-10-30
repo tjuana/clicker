@@ -406,7 +406,10 @@ In the connection state (survives sleep): `{ playerId, publicId }` after a succe
 - **onError(conn)** — the same. partyserver sends abnormally dropped sockets here, and `onClose` may
   not follow them; without this the player would stay "connected" forever and take up a place in
   the room. A repeated `leave` is safe: it is idempotent.
-- **onAlarm** — `apply(tick)`, save, alarm, broadcast.
+- **onAlarm** — `apply(tick)`, save, alarm, broadcast. An alarm that changes nothing — the rules
+  hand back the same state — only sets the next alarm: the step that ends a light-cycle round and
+  the alarm set for its end are due together, and when the step wins the alarm still comes, to a
+  room in `results` with nothing left to change. It used to send everyone the results twice.
 
 ### Broadcast
 
@@ -432,7 +435,8 @@ In the connection state (survives sleep): `{ playerId, publicId }` after a succe
 `leave`, `start` commands, and also in `onStart`. This matters: a phase change can also be brought
 by an ordinary click — `advance` runs before every command, so it is a click that can close the
 round. Deciding by the type of the command is not allowed, or the round's results would reach the
-players but not the storage. The only things not saved are clicks that merely raised the score.
+players but not the storage. The only things not saved are clicks that merely raised the score,
+and commands the rules handed the same state back for: there is nothing new to save.
 
 ### Alarm
 

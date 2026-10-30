@@ -225,8 +225,9 @@ export class Room extends Server<Env> {
 
   /** The single path that changes state: rules, events, storage, alarm, broadcast. */
   async #run(command: Command, source?: Connection<Session>): Promise<void> {
+    const before = this.#state;
     const phaseChanged = this.#apply(command, source);
-    await this.#settle(command, phaseChanged);
+    await this.#settle(command, phaseChanged, this.#state !== before);
   }
 
   /**
@@ -256,11 +257,14 @@ export class Room extends Server<Env> {
   }
 
   /** The asynchronous half: storage, the alarm and the snapshot. */
-  async #settle(command: Command, phaseChanged: boolean): Promise<void> {
+  async #settle(command: Command, phaseChanged: boolean, changed = true): Promise<void> {
     // An input or a step is the hot path: up to thirty a second per player, twenty a second per
     // room. Neither changes what must survive a restart, so neither writes — unless it also
     // closed the round (advance runs before every command), which is a phase change.
-    const hot = command.type === 'input' || command.type === 'step';
+    // A command the rules handed the same state back for has nothing to write or tell either. An
+    // alarm finds that: the step that ends a round and the alarm set for its end are due
+    // together, and when the step wins the alarm still comes.
+    const hot = command.type === 'input' || command.type === 'step' || !changed;
     if (phaseChanged || !hot) await this.#persist();
     await this.#scheduleAlarm();
 

@@ -358,6 +358,43 @@ describe('a light-cycle room over websocket', () => {
     expect(host.received.filter(isSnapshot).length - snapshotsBefore).toBe(1);
   });
 
+  // The step that ends the round and the alarm set for its end are due at the same moment. When
+  // the step wins, the alarm still comes, to a room it has nothing left to change.
+  it('sends and writes nothing for an alarm that comes after the round has ended', async () => {
+    const roomId = generateId();
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(roomId));
+    host.send({ type: 'start' });
+    await host.waitFor(isDelta);
+    await endRound(host);
+    const snapshotsBefore = host.received.filter(isSnapshot).length;
+
+    const stub = env.Room.get(env.Room.idFromName(roomId));
+    const puts = await runInDurableObject(stub, async (instance, state) => {
+      let count = 0;
+      const put = state.storage.put.bind(state.storage);
+      state.storage.put = ((...args: Parameters<typeof put>) => {
+        count += 1;
+        return put(...args);
+      }) as typeof state.storage.put;
+      try {
+        await instance.onAlarm();
+      } finally {
+        state.storage.put = put;
+      }
+      return count;
+    });
+    // Answered after anything the alarm sent, on the same socket.
+    const errorsBefore = host.received.filter(isError).length;
+    host.sendRaw('not json');
+    await host.waitFor(
+      (message): message is Extract<typeof message, { type: 'error' }> =>
+        isError(message) && host.received.filter(isError).length > errorsBefore,
+    );
+
+    expect(host.received.filter(isSnapshot)).toHaveLength(snapshotsBefore);
+    expect(puts).toBe(0);
+  });
+
   it('writes nothing to storage for a tick', async () => {
     const roomId = generateId();
     const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(roomId));
