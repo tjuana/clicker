@@ -86,3 +86,55 @@ the owner on 2026-11-03).
   LAN, or after his push.
 - [ ] Measurement protocol and the results table in
   `docs/research/phase-0-mobile-baseline.md`; the owner reads the phones.
+
+---
+
+## Where reality changed the plan
+
+- **The line gained a slow-frame count** (from the review, below):
+  `Frame 16.7 ms (p95 17.1, 0 slow) · GPU n/a · CPU 0.4 ms (p95 0.9) · 17 calls · 67k tris · 1170×2208`.
+- **The interval comes from the frames' own timestamps** (R3F's `addEffect` passes them), not
+  from the clock read inside `begin`.
+  - The review expected the timestamps to fall on exact multiples of the display's interval.
+  - On the M2 at 120 Hz they did not: two races read median 8.3 and p95 10.2–10.3 ms, with no
+    slow frames. The clock-based build had read p95 9.3.
+  - The comment says what was measured. A slow frame is 1.5× the median, so this jitter never
+    counts as one.
+- **The first reference run paced the page at exactly 30 Hz for its first five seconds**: 33.4 ms
+  a frame against a GPU time of 1.7 ms. It never came back in three later runs. It is recorded in
+  `docs/research/phase-0-mobile-baseline.md` as the case a frame time alone cannot tell from a slow
+  phone.
+- **The README's phone command** is `pnpm --filter @clicker/app dev --host`, consistent with its
+  Commands table, with the caveat that only a local "Network" address connects. Partysocket
+  chooses `ws://` only for `192.168.*`, `10.*` and `172.16–31.*`.
+- **`cycles.test.ts` › "answers resync with the whole round" failed in two full-suite runs** on
+  this branch. Run alone it passed 26 of 26 three times, and the branch touches no server code.
+  This is the alarm-under-load flake recorded in plan 21. The owner's branch
+  `claude/magical-rosalind-0a3412` removes the race, and it is not merged yet.
+
+## What the review found
+
+An Opus review of `main...plan-23-phone-meter` found no defect that breaks the feature. Each
+finding was reproduced before it was fixed:
+
+1. **The p95 of 120 frames cannot see up to six hitches.** Reproduced: 114 frames of 16.7 ms plus
+   6 of 50 read p95 16.7. Fixed: the readout counts the frames slower than 1.5× the median. Its
+   tests cover the blind spot, a steady window, no frame time, and a window whose p95 is itself
+   slow (that test caught a mutant counting against the p95).
+2. **The "independent of the work" test passed for an end-to-end interval:** its work was constant
+   per frame. Fixed: the work varies within the run, and the clock disagrees with the timestamps.
+3. **The address tests did not catch a substring parser.** Fixed: `?xmeter=1`, `?parameter=1`,
+   `?meter=10` and `?xmeter=0` were added. A substring mutant now fails them.
+4. **The interval picked up the GPU timer's `collect()` and the main thread's jitter.** Fixed by
+   taking the frame timestamps, measured as above.
+5. **What an iPhone reading means** (ProMotion pacing Safari at 60 Hz, a coarser clock, dev-mode
+   CPU). These went into the protocol; no code change.
+6. **`read()` returned a 0×0 size for the caller to overwrite.** Fixed: `read(width, height)`.
+7. **A possible e2e flake** (the canvas size read once against an attribute republished every
+   250 ms). Fixed with one `expect.poll` comparing both in the same evaluate.
+8. **The README's form of the command, and the VPN-address trap.** Fixed, as above.
+
+Verified: unit 440 + 123 + 376 (the one failure is the flake above), e2e 29 passed and 1 skipped
+(the phone-only test on the desktop project), Biome, types. At 390 px the line wraps to two rows
+under the controls without covering them. Every new test was shown red against its defect or a
+mutant.
