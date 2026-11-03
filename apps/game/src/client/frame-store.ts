@@ -20,6 +20,11 @@ export interface FrameReadout {
    */
   calls: number;
   triangles: number;
+  /** Interval between consecutive frames' starts; null until there are two frames. */
+  frame: Spread | null;
+  /** The canvas's drawing buffer, in pixels. */
+  width: number;
+  height: number;
 }
 
 interface FrameView {
@@ -35,7 +40,7 @@ interface FrameView {
  * Whether the line is shown, kept between visits, and what it says. Storage that throws (a private
  * window) leaves the line working for this visit and forgotten after it.
  */
-export function createFrameView(storage: Memory | null) {
+export function createFrameView(storage: Memory | null, _search?: string) {
   const read = (): boolean => {
     try {
       return storage?.getItem(KEY) === '1';

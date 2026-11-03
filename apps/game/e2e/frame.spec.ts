@@ -27,8 +27,8 @@ const RACE_CALLS = 17;
 const CYCLES_CALLS = { min: 22, max: 30 };
 
 /** Host a room in `mode`, seat `bots` bots one at a time, start, and wait for the HUD. */
-async function host(page: Page, mode: 'race' | 'cycles', bots: number): Promise<void> {
-  await page.goto('/');
+async function host(page: Page, mode: 'race' | 'cycles', bots: number, path = '/'): Promise<void> {
+  await page.goto(path);
   await page.getByTestId('create-room').click();
   await page.getByTestId('name-input').fill('Anna');
   await page.getByTestId('enter').click();
@@ -77,6 +77,24 @@ test('the line counts again once the GPU gives the canvas back', async ({ page }
     (window as { lost?: WEBGL_lose_context | null }).lost?.restoreContext(),
   );
   await expect(meter).toHaveAttribute('data-calls', String(RACE_CALLS));
+});
+
+// A phone has no P key: the address turns the line on.
+test('the line is shown from the address on a phone, with the frame time and the canvas size', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'the phone is the case this serves');
+  await host(page, 'race', 1, '/?meter=1');
+  const meter = page.getByTestId('frame-meter');
+  await expect(meter).toBeVisible();
+  await expect(meter).toHaveAttribute('data-frame-median', /^\d+(\.\d+)?$/);
+  expect(Number(await meter.getAttribute('data-frame-median'))).toBeGreaterThan(0);
+  const canvas = await page.evaluate(() => {
+    const element = document.querySelector('canvas');
+    return { width: element?.width, height: element?.height };
+  });
+  await expect(meter).toHaveAttribute('data-width', String(canvas.width));
+  await expect(meter).toHaveAttribute('data-height', String(canvas.height));
 });
 
 for (const riders of [4, 20]) {

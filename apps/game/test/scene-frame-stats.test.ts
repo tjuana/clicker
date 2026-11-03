@@ -258,4 +258,34 @@ describe('the frame meter', () => {
     const { info } = counters();
     expect(createFrameMeter(() => 0, info, null).read()).toBeNull();
   });
+
+  /** Frames beginning at `starts`, each working `work` ms between its begin and its end. */
+  function run(starts: number[], work: number) {
+    const { info } = counters();
+    let now = 0;
+    const meter = createFrameMeter(() => now, info, null);
+    for (const start of starts) {
+      now = start;
+      meter.begin();
+      now = start + work;
+      meter.end();
+    }
+    return meter.read()?.frame;
+  }
+
+  it('times the interval between the starts of consecutive frames', () => {
+    // Intervals 16, 17, 17: the lower middle is 17 and the nearest rank for p95 is the last.
+    expect(run([0, 16, 33, 50], 3)).toEqual({ median: 17, p95: 17 });
+  });
+
+  it('has no frame time from a single frame', () => {
+    expect(run([0], 3)).toBeNull();
+  });
+
+  it('does not let the work inside a frame change the interval', () => {
+    const starts = [0, 16, 33, 50];
+    const quick = run(starts, 0.5);
+    expect(quick).toEqual({ median: 17, p95: 17 });
+    expect(run(starts, 15)).toEqual(quick);
+  });
 });

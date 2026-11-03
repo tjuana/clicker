@@ -165,6 +165,9 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
         // Pushed together with the CPU time, so never empty here.
         calls: (calls.spread() as Spread).median,
         triangles: (triangles.spread() as Spread).median,
+        frame: null,
+        width: 0,
+        height: 0,
       };
     },
     dispose(): void {
