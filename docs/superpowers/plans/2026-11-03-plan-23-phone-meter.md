@@ -111,6 +111,8 @@ the owner on 2026-11-03).
   this branch. Run alone it passed 26 of 26 three times, and the branch touches no server code.
   This is the alarm-under-load flake recorded in plan 21. The owner's branch
   `claude/magical-rosalind-0a3412` removes the race, and it is not merged yet.
+  - On the merged `main` one full run lost three of these alarm-bound tests. `main` before plan 23
+    (`44ffc53`) lost one in one of two full runs. Alone, the file passed 26 of 26.
 
 ## What the review found
 
