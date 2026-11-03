@@ -29,6 +29,7 @@ const sample = {
   calls: 15,
   triangles: 64_222,
   frame: { median: 16.7, p95: 17 },
+  slow: 2,
   width: 1080,
   height: 2400,
 };
@@ -105,6 +106,16 @@ describe('the frame cost line', () => {
       expect(createFrameView(stored('1'), '?meter=yes').getState().shown).toBe(true);
       expect(createFrameView(memory(), '?meter=yes').getState().shown).toBe(false);
       expect(createFrameView(memory(), '?meter=').getState().shown).toBe(false);
+    });
+
+    it('ignores parameters whose names merely contain meter, and values that merely start with 1', () => {
+      expect(createFrameView(memory(), '?xmeter=1').getState().shown).toBe(false);
+      expect(createFrameView(memory(), '?parameter=1').getState().shown).toBe(false);
+      expect(createFrameView(memory(), '?meter=10').getState().shown).toBe(false);
+      const storage = memory();
+      createFrameView(storage, '?xmeter=1');
+      expect(storage.getItem('clicker.frameMeter')).toBeNull();
+      expect(createFrameView(stored('1'), '?xmeter=0').getState().shown).toBe(true);
     });
 
     it('is shown by meter=1 for this visit even when storage is blocked', () => {

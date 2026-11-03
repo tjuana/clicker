@@ -147,7 +147,7 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
 
   return {
     /** Before any root's frame: R3F's `addEffect`. */
-    begin(): void {
+    begin(_frameTime?: number): void {
       timer?.collect(takeGpu);
       info.reset();
       start = now();
@@ -163,7 +163,7 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
       calls.push(info.render.calls);
       triangles.push(info.render.triangles);
     },
-    read(): FrameReadout | null {
+    read(_width?: number, _height?: number): FrameReadout | null {
       const work = cpu.spread();
       if (work === null) return null;
       return {
@@ -173,6 +173,7 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
         calls: (calls.spread() as Spread).median,
         triangles: (triangles.spread() as Spread).median,
         frame: frame.spread(),
+        slow: 0,
         // The canvas size is the component's to know; it fills these in.
         width: 0,
         height: 0,

@@ -259,33 +259,63 @@ describe('the frame meter', () => {
     expect(createFrameMeter(() => 0, info, null).read()).toBeNull();
   });
 
-  /** Frames beginning at `starts`, each working `work` ms between its begin and its end. */
-  function run(starts: number[], work: number) {
+  /** Frames whose timestamps are `stamps`; the injected clock is `clock` at each begin and end. */
+  function stamped(stamps: number[], clock: { begins: number[]; ends: number[] }) {
     const { info } = counters();
     let now = 0;
     const meter = createFrameMeter(() => now, info, null);
-    for (const start of starts) {
-      now = start;
-      meter.begin();
-      now = start + work;
+    stamps.forEach((stamp, i) => {
+      now = clock.begins[i] as number;
+      meter.begin(stamp);
+      now = clock.ends[i] as number;
       meter.end();
-    }
-    return meter.read()?.frame;
+    });
+    return meter;
   }
 
-  it('times the interval between the starts of consecutive frames', () => {
+  /** Frames with `gaps` between their timestamps, the first at 0. */
+  function spaced(gaps: number[]) {
+    const stamps = [0];
+    for (const gap of gaps) stamps.push((stamps[stamps.length - 1] as number) + gap);
+    const zeros = stamps.map(() => 0);
+    return stamped(stamps, { begins: zeros, ends: zeros }).read();
+  }
+
+  it('times the interval between the timestamps of consecutive frames', () => {
     // Intervals 16, 17, 17: the lower middle is 17 and the nearest rank for p95 is the last.
-    expect(run([0, 16, 33, 50], 3)).toEqual({ median: 17, p95: 17 });
+    const zeros = [0, 0, 0, 0];
+    const meter = stamped([0, 16, 33, 50], { begins: zeros, ends: zeros });
+    expect(meter.read()?.frame).toEqual({ median: 17, p95: 17 });
   });
 
   it('has no frame time from a single frame', () => {
-    expect(run([0], 3)).toBeNull();
+    expect(stamped([0], { begins: [0], ends: [3] }).read()?.frame).toBeNull();
   });
 
-  it('does not let the work inside a frame change the interval', () => {
-    const starts = [0, 16, 33, 50];
-    const quick = run(starts, 0.5);
-    expect(quick).toEqual({ median: 17, p95: 17 });
-    expect(run(starts, 15)).toEqual(quick);
+  it('takes the interval from the frame timestamps, not from the clock or the work in a frame', () => {
+    // The clock's gaps (5, 35, 1) and the work (1, 12, 2, 9 ms) differ frame to frame: an interval
+    // taken from the clock, start to start or end to end, cannot come out 16, 17, 17.
+    const meter = stamped([0, 16, 33, 50], { begins: [0, 5, 40, 41], ends: [1, 17, 42, 50] });
+    expect(meter.read()?.frame).toEqual({ median: 17, p95: 17 });
+  });
+
+  it('counts the slow frames, which the 95th percentile cannot see', () => {
+    // Six hitches in 120 frames are 5%: nearest rank puts p95 on the seventh largest, a normal frame.
+    const read = spaced([...Array<number>(114).fill(16.7), ...Array<number>(6).fill(50)]);
+    expect(read?.frame?.p95).toBeCloseTo(16.7);
+    expect(read?.slow).toBe(6);
+  });
+
+  it('counts no slow frames in a steady window', () => {
+    expect(spaced(Array<number>(120).fill(16.7))?.slow).toBe(0);
+  });
+
+  it('counts no slow frames while there is no frame time', () => {
+    expect(spaced([])?.slow).toBe(0);
+  });
+
+  it('carries the canvas size it is asked for', () => {
+    const meter = stamped([0], { begins: [0], ends: [1] });
+    expect(meter.read(390, 844)).toMatchObject({ width: 390, height: 844 });
   });
 });

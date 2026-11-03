@@ -89,12 +89,22 @@ test('the line is shown from the address on a phone, with the frame time and the
   await expect(meter).toBeVisible();
   await expect(meter).toHaveAttribute('data-frame-median', /^\d+(\.\d+)?$/);
   expect(Number(await meter.getAttribute('data-frame-median'))).toBeGreaterThan(0);
-  const canvas = await page.evaluate(() => {
-    const element = document.querySelector('canvas');
-    return { width: element?.width, height: element?.height };
-  });
-  await expect(meter).toHaveAttribute('data-width', String(canvas.width));
-  await expect(meter).toHaveAttribute('data-height', String(canvas.height));
+  // One read of both sides: the canvas can resize when the HUD's text changes, and the meter
+  // republishes only every 250 ms, so two reads at different moments could disagree for no fault.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const element = document.querySelector('canvas');
+        const line = document.querySelector('[data-testid="frame-meter"]');
+        const canvas = [element?.width, element?.height].join('x');
+        const meter = [line?.getAttribute('data-width'), line?.getAttribute('data-height')].join(
+          'x',
+        );
+        return { same: canvas === meter, canvas, meter };
+      }),
+    )
+    .toMatchObject({ same: true });
+  await expect(meter).toHaveAttribute('data-frame-slow', /^\d+$/);
 });
 
 for (const riders of [4, 20]) {

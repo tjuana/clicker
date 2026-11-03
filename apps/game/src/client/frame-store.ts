@@ -22,6 +22,8 @@ export interface FrameReadout {
   triangles: number;
   /** Interval between consecutive frames' starts; null until there are two frames. */
   frame: Spread | null;
+  /** Intervals in the window longer than 1.5 times its median; 0 while there is no frame time. */
+  slow: number;
   /** The canvas's drawing buffer, in pixels. */
   width: number;
   height: number;
