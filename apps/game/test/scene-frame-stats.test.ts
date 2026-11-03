@@ -184,22 +184,22 @@ describe('the frame meter', () => {
   it('counts every render of a frame, not only the last', () => {
     const { info, render } = counters();
     const meter = createFrameMeter(() => 0, info, null);
-    meter.begin();
+    meter.begin(0);
     render(10, 1000); // the scene into the composer's target
     render(1, 2); // the bloom's last pass to the screen
     meter.end();
-    expect(meter.read()).toMatchObject({ calls: 11, triangles: 1002 });
+    expect(meter.read(0, 0)).toMatchObject({ calls: 11, triangles: 1002 });
   });
 
   it('starts every frame from zero', () => {
     const { info, render } = counters();
     const meter = createFrameMeter(() => 0, info, null);
     for (let frame = 0; frame < 3; frame++) {
-      meter.begin();
+      meter.begin(0);
       render(15, 64_222);
       meter.end();
     }
-    expect(meter.read()).toMatchObject({ calls: 15, triangles: 64_222 });
+    expect(meter.read(0, 0)).toMatchObject({ calls: 15, triangles: 64_222 });
   });
 
   it('is not moved by a one-off frame', () => {
@@ -207,11 +207,11 @@ describe('the frame meter', () => {
     const { info, render } = counters();
     const meter = createFrameMeter(() => 0, info, null);
     for (const calls of [15, 15, 15, 15, 15, 15, 15, 15, 42]) {
-      meter.begin();
+      meter.begin(0);
       render(calls, calls * 1000);
       meter.end();
     }
-    expect(meter.read()).toMatchObject({ calls: 15, triangles: 15_000 });
+    expect(meter.read(0, 0)).toMatchObject({ calls: 15, triangles: 15_000 });
   });
 
   it('times the CPU between the start and the end of a frame', () => {
@@ -219,19 +219,19 @@ describe('the frame meter', () => {
     let now = 0;
     const meter = createFrameMeter(() => now, info, null);
     for (const cost of [1, 2, 3]) {
-      meter.begin();
+      meter.begin(0);
       now += cost;
       meter.end();
     }
-    expect(meter.read()?.cpu).toEqual({ median: 2, p95: 3 });
+    expect(meter.read(0, 0)?.cpu).toEqual({ median: 2, p95: 3 });
   });
 
   it('says there is no GPU time where there is no timer', () => {
     const { info } = counters();
     const meter = createFrameMeter(() => 0, info, null);
-    meter.begin();
+    meter.begin(0);
     meter.end();
-    expect(meter.read()?.gpu).toBeNull();
+    expect(meter.read(0, 0)?.gpu).toBeNull();
   });
 
   it('reads the GPU time of finished frames', () => {
@@ -239,11 +239,11 @@ describe('the frame meter', () => {
     const gpu = fakeGpu(2_000_000);
     const meter = createFrameMeter(() => 0, info, createGpuTimer(gpu.gl, gpu.ext));
     for (let frame = 0; frame < 3; frame++) {
-      meter.begin();
+      meter.begin(0);
       meter.end();
       gpu.tick();
     }
-    expect(meter.read()?.gpu).toEqual({ median: 2, p95: 2 });
+    expect(meter.read(0, 0)?.gpu).toEqual({ median: 2, p95: 2 });
   });
 
   it('gives three its own counters back when it stops', () => {
@@ -256,7 +256,7 @@ describe('the frame meter', () => {
 
   it('has nothing to say before its first frame', () => {
     const { info } = counters();
-    expect(createFrameMeter(() => 0, info, null).read()).toBeNull();
+    expect(createFrameMeter(() => 0, info, null).read(0, 0)).toBeNull();
   });
 
   /** Frames whose timestamps are `stamps`; the injected clock is `clock` at each begin and end. */
@@ -278,25 +278,25 @@ describe('the frame meter', () => {
     const stamps = [0];
     for (const gap of gaps) stamps.push((stamps[stamps.length - 1] as number) + gap);
     const zeros = stamps.map(() => 0);
-    return stamped(stamps, { begins: zeros, ends: zeros }).read();
+    return stamped(stamps, { begins: zeros, ends: zeros }).read(0, 0);
   }
 
   it('times the interval between the timestamps of consecutive frames', () => {
     // Intervals 16, 17, 17: the lower middle is 17 and the nearest rank for p95 is the last.
     const zeros = [0, 0, 0, 0];
     const meter = stamped([0, 16, 33, 50], { begins: zeros, ends: zeros });
-    expect(meter.read()?.frame).toEqual({ median: 17, p95: 17 });
+    expect(meter.read(0, 0)?.frame).toEqual({ median: 17, p95: 17 });
   });
 
   it('has no frame time from a single frame', () => {
-    expect(stamped([0], { begins: [0], ends: [3] }).read()?.frame).toBeNull();
+    expect(stamped([0], { begins: [0], ends: [3] }).read(0, 0)?.frame).toBeNull();
   });
 
   it('takes the interval from the frame timestamps, not from the clock or the work in a frame', () => {
     // The clock's gaps (5, 35, 1) and the work (1, 12, 2, 9 ms) differ frame to frame: an interval
     // taken from the clock, start to start or end to end, cannot come out 16, 17, 17.
     const meter = stamped([0, 16, 33, 50], { begins: [0, 5, 40, 41], ends: [1, 17, 42, 50] });
-    expect(meter.read()?.frame).toEqual({ median: 17, p95: 17 });
+    expect(meter.read(0, 0)?.frame).toEqual({ median: 17, p95: 17 });
   });
 
   it('counts the slow frames, which the 95th percentile cannot see', () => {
@@ -304,6 +304,12 @@ describe('the frame meter', () => {
     const read = spaced([...Array<number>(114).fill(16.7), ...Array<number>(6).fill(50)]);
     expect(read?.frame?.p95).toBeCloseTo(16.7);
     expect(read?.slow).toBe(6);
+  });
+
+  it('counts slow frames against the median, so a window of hitches still shows them', () => {
+    // 20 of 120 are slow, so p95 is itself a slow interval: a limit taken from it would count none.
+    const read = spaced([...Array<number>(100).fill(16.7), ...Array<number>(20).fill(50)]);
+    expect(read?.slow).toBe(20);
   });
 
   it('counts no slow frames in a steady window', () => {

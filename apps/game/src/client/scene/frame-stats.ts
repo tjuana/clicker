@@ -14,6 +14,9 @@ const COUNTS = 9;
 /** Queries in flight at most. Results come back a frame or three late; a frame finding none free goes untimed. */
 const IN_FLIGHT = 8;
 
+/** An interval this many times the window's median is a slow frame. */
+const SLOW = 1.5;
+
 /** The latest `size` values in a ring. The spread is worked out only when read, a few times a second. */
 export function createWindow(size: number) {
   const values = new Float64Array(size);
@@ -25,6 +28,12 @@ export function createWindow(size: number) {
       values[next] = value;
       next = (next + 1) % size;
       if (count < size) count += 1;
+    },
+    /** How many of the window's values are above `limit`: a scan of `count` values, no allocation. */
+    above(limit: number): number {
+      let n = 0;
+      for (let i = 0; i < count; i++) if ((values[i] as number) > limit) n += 1;
+      return n;
     },
     /** The lower middle for the median; nearest rank for the 95th percentile. */
     spread(): Spread | null {
@@ -136,24 +145,29 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
   const cpu = createWindow(WINDOW);
   // Made once: `collect` takes it every frame.
   const takeGpu = (ms: number): void => gpu.push(ms);
-  // The one figure a phone without a GPU timer (iOS Safari) has. Start to start is the display's
-  // cadence while frames keep up, and the 95th percentile shows the hitches.
+  // The one figure a phone without a GPU timer (iOS Safari) has: the interval between frames.
   const frame = createWindow(WINDOW);
   let start = 0;
-  let lastStart = -1;
+  let lastFrameTime = -1;
   const calls = createWindow(COUNTS);
   const triangles = createWindow(COUNTS);
   info.autoReset = false;
 
   return {
-    /** Before any root's frame: R3F's `addEffect`. */
-    begin(_frameTime?: number): void {
+    /**
+     * Before any root's frame: R3F's `addEffect`, which passes the rAF timestamp. The interval is
+     * taken from that timestamp, not from `now()`: it is the frame's own, aligned to the display's
+     * frames in Chromium, so a dropped frame reads as an exact multiple of the interval, and it
+     * picks up neither the main thread's jitter nor the GPU timer's `collect()`, which runs before
+     * a clock read. CPU time still uses `now()`: it is a duration, not a position.
+     */
+    begin(frameTime: number): void {
       timer?.collect(takeGpu);
       info.reset();
       start = now();
-      // The first frame has no previous start; -1 marks that, as no clock reads below zero.
-      if (lastStart >= 0) frame.push(start - lastStart);
-      lastStart = start;
+      // The first frame has no previous timestamp; -1 marks that, as no timestamp is below zero.
+      if (lastFrameTime >= 0) frame.push(frameTime - lastFrameTime);
+      lastFrameTime = frameTime;
       timer?.begin();
     },
     /** After every root has rendered: R3F's `addAfterEffect`. */
@@ -163,20 +177,23 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
       calls.push(info.render.calls);
       triangles.push(info.render.triangles);
     },
-    read(_width?: number, _height?: number): FrameReadout | null {
+    /** The canvas size is the caller's to know; the readout carries it so a time can be compared across devices. */
+    read(width: number, height: number): FrameReadout | null {
       const work = cpu.spread();
       if (work === null) return null;
+      const interval = frame.spread();
       return {
         gpu: timer === null ? null : gpu.spread(),
         cpu: work,
         // Pushed together with the CPU time, so never empty here.
         calls: (calls.spread() as Spread).median,
         triangles: (triangles.spread() as Spread).median,
-        frame: frame.spread(),
-        slow: 0,
-        // The canvas size is the component's to know; it fills these in.
-        width: 0,
-        height: 0,
+        frame: interval,
+        // The 95th percentile of 120 frames misses up to six hitches; these are counted against the
+        // median. Worked out here, a few times a second, never per frame.
+        slow: interval === null ? 0 : frame.above(interval.median * SLOW),
+        width,
+        height,
       };
     },
     dispose(): void {
