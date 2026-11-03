@@ -47,7 +47,13 @@ export function FrameMeter() {
       meter.end();
       if (timestamp - published < PUBLISH_MS) return;
       published = timestamp;
-      publishFrame(meter.read());
+      const readout = meter.read();
+      if (readout === null) return publishFrame(null);
+      // The drawing buffer (CSS size times the capped dpr) is what the GPU fills; phones differ in
+      // pixel count by up to 3x, so a time without it cannot be compared across devices.
+      readout.width = gl.domElement.width;
+      readout.height = gl.domElement.height;
+      publishFrame(readout);
     });
     return () => {
       stopBegin();

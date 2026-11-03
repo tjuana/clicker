@@ -136,7 +136,11 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
   const cpu = createWindow(WINDOW);
   // Made once: `collect` takes it every frame.
   const takeGpu = (ms: number): void => gpu.push(ms);
+  // The one figure a phone without a GPU timer (iOS Safari) has. Start to start is the display's
+  // cadence while frames keep up, and the 95th percentile shows the hitches.
+  const frame = createWindow(WINDOW);
   let start = 0;
+  let lastStart = -1;
   const calls = createWindow(COUNTS);
   const triangles = createWindow(COUNTS);
   info.autoReset = false;
@@ -147,6 +151,9 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
       timer?.collect(takeGpu);
       info.reset();
       start = now();
+      // The first frame has no previous start; -1 marks that, as no clock reads below zero.
+      if (lastStart >= 0) frame.push(start - lastStart);
+      lastStart = start;
       timer?.begin();
     },
     /** After every root has rendered: R3F's `addAfterEffect`. */
@@ -165,7 +172,8 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
         // Pushed together with the CPU time, so never empty here.
         calls: (calls.spread() as Spread).median,
         triangles: (triangles.spread() as Spread).median,
-        frame: null,
+        frame: frame.spread(),
+        // The canvas size is the component's to know; it fills these in.
         width: 0,
         height: 0,
       };
