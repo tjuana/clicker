@@ -156,10 +156,11 @@ export function createFrameMeter(now: () => number, info: DrawCounters, timer: G
   return {
     /**
      * Before any root's frame: R3F's `addEffect`, which passes the rAF timestamp. The interval is
-     * taken from that timestamp, not from `now()`: it is the frame's own, aligned to the display's
-     * frames in Chromium, so a dropped frame reads as an exact multiple of the interval, and it
-     * picks up neither the main thread's jitter nor the GPU timer's `collect()`, which runs before
-     * a clock read. CPU time still uses `now()`: it is a duration, not a position.
+     * taken from that timestamp, not from `now()`: it is the frame's own, so it does not pick up
+     * the GPU timer's `collect()`, which runs before a clock read. It is not exactly the display's
+     * cadence either: on the M2 at 120 Hz its p95 read 10.3 ms against an 8.3 median (plan 23),
+     * which is why a slow frame is 1.5× the median, not anything over it. CPU time still uses
+     * `now()`: it is a duration, not a position.
      */
     begin(frameTime: number): void {
       timer?.collect(takeGpu);
