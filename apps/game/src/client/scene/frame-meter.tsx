@@ -42,12 +42,16 @@ export function FrameMeter() {
     // The first line waits a whole interval: published at once, it stood for a single frame and
     // read "GPU n/a" while the GPU's first answers were still on their way.
     let published = performance.now();
-    const stopBegin = addEffect(() => meter.begin());
+    const stopBegin = addEffect((timestamp) => meter.begin(timestamp));
     const stopEnd = addAfterEffect((timestamp) => {
       meter.end();
       if (timestamp - published < PUBLISH_MS) return;
       published = timestamp;
-      publishFrame(meter.read());
+      // The drawing buffer (CSS size times the capped dpr) is what the GPU fills; phones differ in
+      // pixel count by up to 3x, so a time without it cannot be compared across devices.
+      const readout = meter.read(gl.domElement.width, gl.domElement.height);
+      if (readout === null) return publishFrame(null);
+      publishFrame(readout);
     });
     return () => {
       stopBegin();

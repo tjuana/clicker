@@ -28,7 +28,12 @@ grass under a real sky. W / ↑ gas, S / ↓ brake, A / D or the arrows steer; o
 Cars bump each other, up to twenty racers with bots, ranked by laps and time. Everything runs on
 the server; the client draws.
 
-In any scene, **P** shows what a frame costs: GPU and CPU milliseconds, draw calls and triangles.
+In any scene, **P** shows what a frame costs: frame time (with a count of the slow frames among the last 120), GPU and CPU milliseconds, draw calls,
+triangles and the canvas size. On a phone open the game with `?meter=1` (`?meter=0` hides it again).
+To reach a dev server from a phone on the same Wi-Fi, run `pnpm --filter @clicker/app dev --host`
+and open the "Network" address it prints. It must be a `192.168.*`, `10.*` or `172.16–31.*` one: a VPN's
+address (Tailscale's `100.*`, say) will not connect, because partysocket uses a plain `ws://` socket only
+for local addresses (the host-prefix check in `node_modules/partysocket/dist/index.js`).
 
 ## Architecture
 
