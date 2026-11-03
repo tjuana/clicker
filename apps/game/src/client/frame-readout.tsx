@@ -11,10 +11,10 @@ const text = strings.frame;
  * the frame time, which is also read from it: a second decimal there would be the clock's grain,
  * not the work.
  */
-function spread(label: string, value: Spread | null, digits: number): string {
+function spread(label: string, value: Spread | null, digits: number, slow?: number): string {
   if (value === null) return `${label} ${text.none}`;
   const ms = (v: number): string => v.toFixed(digits);
-  return `${label} ${ms(value.median)} ${text.ms} (${text.p95} ${ms(value.p95)})`;
+  return `${label} ${ms(value.median)} ${text.ms} (${text.p95} ${ms(value.p95)}${slow === undefined ? '' : `, ${slow} ${text.slow}`})`;
 }
 
 /**
@@ -41,13 +41,14 @@ export function FrameReadout() {
   }, [toggle]);
 
   if (!shown || readout === null) return null;
-  const { gpu, cpu, calls, triangles, frame, width, height } = readout;
+  const { gpu, cpu, calls, triangles, frame, slow, width, height } = readout;
 
   return (
     <div
       data-testid="frame-meter"
       data-frame-median={frame?.median ?? ''}
       data-frame-p95={frame?.p95 ?? ''}
+      data-frame-slow={slow}
       data-width={width}
       data-height={height}
       data-calls={calls}
@@ -72,8 +73,8 @@ export function FrameReadout() {
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      {spread(text.frame, frame, 1)} · {spread(text.gpu, gpu, 2)} · {spread(text.cpu, cpu, 1)} ·{' '}
-      {calls} {text.calls} · {Math.round(triangles / 1000)}
+      {spread(text.frame, frame, 1, slow)} · {spread(text.gpu, gpu, 2)} · {spread(text.cpu, cpu, 1)}{' '}
+      · {calls} {text.calls} · {Math.round(triangles / 1000)}
       {text.kilo} {text.tris} · {width}
       {text.by}
       {height}
