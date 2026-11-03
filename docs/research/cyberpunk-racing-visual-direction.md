@@ -98,6 +98,30 @@ no game code was touched.
      emitted for offsets `[-0.5, -0.42, -0.36, 0.36, 0.42, 0.5]` (the kerb's inner edge at 0.36
      is a style choice; 0.42 and 0.5 are the rules'), with `uv = (offsetIndex,
      distanceAlongTrack)`. One merged geometry and one material with a lane-light shader.
+   - **Verified on 3 November 2026, at the owner's request: the client can use the rules' own
+     geometry, and should.**
+     - `packages/game/src/modes/race/track.ts` already has the function the ribbon needs:
+       `point(track, piece, distance, lateral)` returns the exact position and heading at a
+       distance along any piece and any offset across it. It is the inverse of `project`, which
+       the collisions use. `buildTrack(data)` makes the `Track` it takes.
+     - Both are pure: integers in rules units, no time, no randomness. The purity test already
+       guards them.
+     - Neither is exported from `@clicker/game` today. The package exports only `TRACKS`, `TILE`,
+       `TURN`, `RACE` and the flags.
+     - The client duplicates their pose walk instead: `ring-track.ts` `walk()` re-derives every
+       piece's entry, corner centre and radius in floating-point tiles. That is exactly the
+       duplication to avoid.
+     - The change is to export `buildTrack` and `point` from the package's index. Then build the
+       ribbon, and later the barrier blocks, by sampling `point`, and delete the client's `walk()`
+       once nothing uses it.
+     - This reverses a choice recorded in `ring-track.ts` ("the scene never calls the rules'
+       geometry"). It does not break "the client knows no rules": drawing the track decides
+       nothing about the race. The client already imports `TRACKS` and the constants from the
+       same package.
+     - One property to know: a corner's `point` spaces samples by the "diamond angle", not by arc
+       length. Evenly spaced distances give unevenly spaced vertices, though every vertex lies
+       exactly on the circle. That is harmless for a mesh. A shader that needs even UVs along a
+       corner takes its `v` from the arc angle instead.
 2. **The decor would block the race's start.**
    - *Problem.* `Ring` wraps everything in one `Suspense`. A 5–10 MB city would hold the race's
      first frame until all of it loads.
