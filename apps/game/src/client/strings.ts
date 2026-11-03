@@ -76,8 +76,10 @@ export const strings = {
   // The light cycles. Sentences are assembled from parts in the screens, so the word order is English.
   modeLabel: 'Game',
   modes: { clicker: 'Clicker', cycles: 'Light cycles', race: 'Ring race' },
-  // The frame cost line, behind P: «GPU 1.20 ms (p95 1.33) · CPU 0.3 ms (p95 1.2) · 15 calls · 64k tris».
+  // The frame cost line, behind P or ?meter=1: «Frame 16.7 ms (p95 17.1) · GPU n/a · CPU 0.4 ms (p95 0.9) · 17 calls · 67k tris · 1170×2208».
   frame: {
+    frame: 'Frame',
+    by: '×',
     gpu: 'GPU',
     cpu: 'CPU',
     ms: 'ms',

@@ -28,7 +28,10 @@ grass under a real sky. W / ↑ gas, S / ↓ brake, A / D or the arrows steer; o
 Cars bump each other, up to twenty racers with bots, ranked by laps and time. Everything runs on
 the server; the client draws.
 
-In any scene, **P** shows what a frame costs: GPU and CPU milliseconds, draw calls and triangles.
+In any scene, **P** shows what a frame costs: frame time, GPU and CPU milliseconds, draw calls,
+triangles and the canvas size. On a phone open the game with `?meter=1` (`?meter=0` hides it again).
+To reach a dev server from a phone on the same Wi-Fi, run `pnpm --filter @clicker/app exec vite dev --host`
+and open the "Network" address it prints.
 
 ## Architecture
 
