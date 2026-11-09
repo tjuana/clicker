@@ -1,6 +1,6 @@
 # Clicker — visual reference archive
 
-Research for the look of Clicker’s world, starting with Ring Racing (owner’s brief of 9 November 2026). It collects real references from games, films, architecture and engineering, sorts them, and ends with three possible art directions and what each would cost in our Three.js renderer. No game code or rendering was changed, no 3D models were made and no images were generated.
+Research for the look of Clicker’s world, starting with Ring Racing (owner’s brief of 9 November 2026). It collects real references from games, films, architecture and engineering, sorts them, and ends with four possible art directions (the fourth read from the owner’s picks and tested in a measured block-out) and what each would cost in our Three.js renderer. No game code or rendering was changed, no 3D models were made and no images were generated.
 
 **The images are in the interactive archive**, a private Claude artifact: <https://claude.ai/artifact/K7kCDDg6rAc2igCTqqEVn3> (private to the owner). This file holds the links, the notes and the conclusions. Game screenshots and film frames belong to their owners, so they are not committed to the repository; every entry links to its source.
 
@@ -556,9 +556,46 @@ Trains, monorails and airships run next to the ring on their own lines. They mov
 
 References: Cyberpunk 2077 (2020): A Night City megabuilding with AVs (flying cars) around it; BioShock Infinite (2013): Columbia, the floating city, with an airship; Satisfactory (2024): Elevated conveyor belts and rail through a jungle factory; Chongqing Rail Transit: Liziba station, Chongqing: the Line 2 monorail runs through a residential block; Wuppertal Schwebebahn: The Wuppertal suspended railway over the street; Metropolis (1927): Elevated roads and rail bridges strung between towers; Syberia: The World Before (2022): A rail viaduct cutting through a town; Cyberpunk 2077 (2020): An elevated highway with AVs in the air above it; Schienenzeppelin: Schienenzeppelin, the propeller railcar (1930); Aérotrain: Aérotrain I80 250, Bertin’s hovertrain (1969); Hugo (2011): The station clock in a Paris terminus hall
 
-## Three art directions
+## The owner’s picks (9 November 2026)
+
+From the archive’s comparison, 21 references. Against the first three directions: Machine Metropolis 5, Colossus 5, Atomic Expo 1, and 10 outside all three. They follow three lines, and none of them is a neon night:
+
+- **Brutalist masses in haze:** Blade Runner 2049 (Las Vegas dust, the block in snow, the statues), the Tyrell pyramids, Arrakeen, the Night City megabuilding.
+- **Traffic on every level:** the Chongqing interchange, the viaduct through a town, the flying lanes of The Fifth Element, Satisfactory’s conveyors and rail.
+- **A clean, Wipeout-like track and its racers:** Redout’s track modules and racer concept, BallisticNG, the Fragile Circuit, the podrace, the Cyberpunk wedge.
+
+All picks: Blade Runner 2049 (2017): Las Vegas: a spinner in the orange dust; Blade Runner 2049 (2017): A spinner before a brutalist block in snow; Fallout 76 (2018): Pre-war roadside architecture and power armour; Syberia Remastered: An iron-and-glass hall at Barrockstadt; Blade Runner (1982): The Tyrell Corporation pyramids over Los Angeles, 2019; Dune (2021): Arrakeen: ornithopters over a brutalist landing field; Cyberpunk 2077 (2020): A Night City megabuilding with AVs (flying cars) around it; Satisfactory (2024): Elevated conveyor belts and rail through a jungle factory; Frostpunk (2018): Generator towers and their machinery, seen from above; Chongqing interchanges: A multi-level highway interchange in Chongqing; Syberia: The World Before (2022): A rail viaduct cutting through a town; The Fifth Element (1997): New York, 2263: flying traffic lanes between towers; Redout (2016): Track module concepts, TRK_MODULE 1A–1C; BallisticNG (2018): An anti-gravity racer on a city circuit; Death Stranding Director's Cut (2021): The Fragile Circuit racetrack (Director’s Cut); Star Wars: Episode I (1999): The Boonta Eve podrace, Tatooine; Schienenzeppelin: Schienenzeppelin, the propeller railcar (1930); Lun-class ekranoplan: A Lun-class ekranoplan beached at Derbent; Cyberpunk 2077 (2020): A wedge sports car with a blocky livery, in a garage; Redout (2016): Racer concept; Blade Runner 2049 (2017): Las Vegas: the giant statues in the orange haze.
+
+From these the fourth direction, Monolith Circuit, was read. It comes first below; the first three stay as they were.
+
+## Four art directions
 
 They differ in architecture, the design of objects and the character of the world, not in time of day.
+
+### Monolith Circuit
+
+*Brutalist monoliths in haze, traffic on every level, and one clean, lit circuit running through it all. Read from the owner’s 21 picks.*
+
+- **World:** Vast and calm rather than crowded: a few enormous plain masses fading into dust or snow, and below and around them, movement: interchanges, rail viaducts, flying lanes. The race is the one precise, bright thing in a rough, monumental world.
+- **Architecture:** Monolithic blocks, stepped pyramids and slanted slabs with almost no surface detail (Tyrell, Arrakeen, Blade Runner 2049). The ring is an elevated deck on pillars, with multi-level highways and a rail viaduct below and beside it.
+- **Materials:** Raw concrete and dust everywhere except the track; on the track, white composite barriers, light strips and lit gates (Redout’s modules, the Fragile Circuit).
+- **Light:** Day in thick haze: orange dust or white snow and overcast. No neon night: none of the 21 picks is one.
+- **Palette:** One atmospheric colour per weather, ochre or pale grey, with darker masses; cyan light on the track; the 20 slot colours are the only saturated colours on screen.
+- **Vehicles:** Anti-gravity darts or wedges with flat colour-block liveries (Redout, BallisticNG, the Cyberpunk wedge); streamliners from rail and air engineering as background traffic and landmarks (Schienenzeppelin, the ekranoplan).
+- **Landmarks:** A stepped pyramid; giant figures half lost in dust; a generator or factory block in the infield; the rail viaduct and its train.
+- **Atmosphere:** Monumental and indifferent, with a sharp, clean race running through it.
+- **References:** Blade Runner 2049 (2017): Las Vegas: a spinner in the orange dust; Blade Runner 2049 (2017): A spinner before a brutalist block in snow; Blade Runner (1982): The Tyrell Corporation pyramids over Los Angeles, 2019; Dune (2021): Arrakeen: ornithopters over a brutalist landing field; Cyberpunk 2077 (2020): A Night City megabuilding with AVs (flying cars) around it; Chongqing interchanges: A multi-level highway interchange in Chongqing; Syberia: The World Before (2022): A rail viaduct cutting through a town; The Fifth Element (1997): New York, 2263: flying traffic lanes between towers; Redout (2016): Track module concepts, TRK_MODULE 1A–1C; BallisticNG (2018): An anti-gravity racer on a city circuit; Death Stranding Director's Cut (2021): The Fragile Circuit racetrack (Director’s Cut); Redout (2016): Racer concept; Cyberpunk 2077 (2020): A wedge sports car with a blocky livery, in a garage; Blade Runner 2049 (2017): Las Vegas: the giant statues in the orange haze; Frostpunk (2018): Generator towers and their machinery, seen from above; Satisfactory (2024): Elevated conveyor belts and rail through a jungle factory
+
+**Implementation feasibility**
+
+- **What Three.js does well here:** Measured in a block-out on the real chase camera (below). All the architecture is one InstancedMesh of boxes (998 instances: monoliths, pyramids, deck skirts, pillars, highways, the viaduct, the city below); the haze is FogExp2 with the sky set to the fog colour. On the M2 it cost nothing measurable at either density.
+- **Needs ready 3D models:** The racer classes, the track module kit (a new tile set for ring-track.ts), one or two landmark silhouettes.
+- **Procedural:** All of the block-out’s architecture and traffic: masses, pyramids, slabs, deck, pillars, highways, viaduct, city below, trains, road lights and flying cars on paths.
+- **Where AI-generated assets fit:** Racer bodies as a starting point. The module kit and the landmarks are plain forms and are better modelled by hand.
+- **Expensive on the GPU:** The haze limits the draw distance by itself: past about 50 tiles everything is fog colour. It hides landmarks too: the block-out’s pyramids at 70–90 tiles never showed. A landmark must stand within about 45 tiles, or be drawn as a silhouette the fog does not touch. No bloom in daylight. Phones are still unmeasured.
+- **Instanced:** Everything in the block-out: one mesh for all concrete, one for the light strips, one for the gates, one each for the train, the road lights, the flying cars and their lights. Draw calls 17 → 21.
+- **Keeping 20 cars fast:** The best readability of any look so far: on a one-colour haze the slot colours are the only saturated colours. Hovering hides the Kenney tyres; with the block-out on, the race went from 67k to 46k triangles.
+- **Main risk:** Flat boxes in fog read as a block-out, not a world, until the masses get proportion, a little human-scale detail (windows, vents, signs) and landmarks placed inside the haze. Too much haze also fades the far pack and the far gates.
 
 ### Machine Metropolis
 
@@ -635,16 +672,43 @@ They differ in architecture, the design of objects and the character of the worl
 - **Keeping 20 cars fast:** Cars stay small against the machine; their readability comes from the dust-coloured ground. Shadows: real-time for cars only, baked for the colossus.
 - **Main risk:** Everything rests on one hero asset: if the colossus is weak, the world is empty. It fits the race; the clicker and the arena need their own reason to be there.
 
+## Block-out of Monolith Circuit on the real chase camera
+
+Procedural boxes only, injected into a running race: monoliths and pyramids, the ring raised on a deck with pillars, a city and three highways below, a rail viaduct with a train, flying cars in lanes, white barriers with light strips, lit gates, and haze. Two weathers, dust and snow, with the cars hovering (tyres hidden, lifted 0.03 tile), and one moment with wheels for comparison. The frames are in the archive artifact; as renders of the game they are not committed.
+
+A real race, the owner’s car and 19 bots, M2 Pro, headed Chromium on Metal, vsync on, 1280 × 760 at dpr 2 (canvas 2560 × 1178) and dpr 1. The block-out was injected into the running scene from outside, so no game code changed. The game’s own frame meter was read once a second, five samples per look after 2.5 s to settle, looks alternated in one race: today, dust, today, dust, snow. Frame time 8.3 ms everywhere (120 Hz), p95 9.3–9.4, no slow frames; CPU 0.1–0.2 ms.
+
+| Look | GPU median, dpr 2 (ms) | GPU p95, dpr 2 | GPU median, dpr 1 | GPU p95, dpr 1 | Draw calls | Triangles |
+|---|---|---|---|---|---|---|
+| Today | 2.67–2.70 | 4.13–4.15 | 0.87–0.90 | 1.79–1.84 | 17 | 67k |
+| Dust, hover | 2.09–2.58 | 3.95–3.98 | 0.86–0.88 | 1.39–1.44 | 21 | 46k |
+| Snow, hover | 2.63 | 4.25 | 0.87 | 1.40 | 21 | 46k |
+
+**What it showed**
+
+- **The structure of the world is free on the M2:** with the block-out on, the GPU medians sit inside the spread of the runs without it. The HDRI sky and the grass plane it hides cost about what the boxes add.
+- **Readability is the best of any look so far.** On a one-colour haze the 20 slot colours are the only saturated colours on screen; in the snow most of all.
+- **Haze limits what can be seen, landmarks included.** At a fog density of 0.032–0.036 nothing past about 50 tiles survives; the pyramids at 70–90 tiles never showed. Landmarks must stand within about 45 tiles or be drawn as silhouettes the fog does not touch.
+- **Hovering removes the Kenney tyres,** which are a large share of the race’s triangles: 67k without the block-out, 46k with it and no tyres.
+- **It reads as a block-out:** flat boxes in fog need proportion, human-scale detail and placed landmarks before they are a world.
+
+**Limits**
+
+- An M2 Pro is not a phone; the phone rows of phase 0 are still empty.
+- Boxes with flat light and no windows or details: this measures structure and haze, not a finished look.
+- The moving traffic (about 270 matrices a frame) runs in its own animation callback, outside the meter’s CPU window.
+- Hovering here is only visual: the cars are lifted 0.03 tile and the tyres hidden. Physics and server are untouched.
+
 ## Recommendation
 
-**Atomic Expo**, for these reasons:
+**Monolith Circuit**, for these reasons:
 
-- It answers the question phase 1 could not: why the ring is here. A test track on a factory roof is a real thing (Lingotto), and our oval with banked ends is exactly that shape.
-- It is the only one of the three that keeps daylight, so the 20 slot colours stay readable. Phase 1 showed that at night the far pack loses its colours.
-- It is the cheapest on phones: today’s measured lighting path stays, and no bloom pass is needed. Phones are still unmeasured, so the cheapest direction is the safest first step.
-- Most of its landmarks are primitives (spheres, lathes, arches, beams), so they can be built procedurally and instanced. AI-generated assets are needed mainly for the cars.
-- It holds all three modes. The clicker is a showroom contest, the light cycles are the fair’s night pavilion (the arena keeps its neon), and the race is the rooftop test.
+- It is what the 21 picks say: brutalist masses in haze (6 picks), traffic on every level (5), a clean Wipeout-like track and its racers (6). Atomic Expo, my earlier recommendation, got one pick; it is kept below for the record.
+- It keeps daylight, so the slot colours read; in the block-out they read better than in any look so far, the snow most of all.
+- Its architecture is the cheapest kind there is, plain masses: the block-out of the whole world cost nothing measurable on the M2 at dpr 1 or dpr 2.
+- The haze limits draw distance by itself, which suits phones and hides the edge of the world.
+- The track’s own language (white barriers, light strips, gates, modules) does not depend on the world around it, so it can be built and judged first.
 
-It gives up the night mood of Blade Runner and the mythic scale of the colossus. If those matter more than readability and phone cost, Colossus is the stronger second choice: it is cheap in draw calls but stands or falls on one hero asset.
+It gives up the optimism and play of Atomic Expo and the mechanical spectacle of Colossus. The light-cycle arena keeps its neon either way.
 
-This is a recommendation, not a decision. A cheap way to decide: block out each direction for one viewpoint of the real chase camera with procedural primitives only, then measure it and look at it.
+Still open, and the owner’s: dust or snow (or both, as weather), hover or wheels, and whether Fallout’s retro brands stay as a layer. Phones are still unmeasured.
