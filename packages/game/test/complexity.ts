@@ -145,3 +145,30 @@ export function keyedCost(run: () => void): number {
   cost += charge(Map.prototype, mapOps, one, inner);
   return cost;
 }
+
+/**
+ * Counts the calls to `Math` functions inside `run`: every point, projection and distance the
+ * fixed-point rules compute goes through one. It sees what the other instruments cannot — work
+ * done in plain indexed loops over arrays the function built itself.
+ */
+export function mathCost(run: () => void): number {
+  const names = ['round', 'abs', 'hypot', 'sqrt', 'max', 'min', 'floor', 'ceil'];
+  type Fn = (...a: number[]) => number;
+  const math = Math as unknown as Record<string, Fn>;
+  const originals = names.map((n) => math[n] as Fn);
+  let calls = 0;
+  names.forEach((n, i) => {
+    math[n] = (...a: number[]) => {
+      calls += 1;
+      return (originals[i] as Fn)(...a);
+    };
+  });
+  try {
+    run();
+  } finally {
+    names.forEach((n, i) => {
+      math[n] = originals[i] as Fn;
+    });
+  }
+  return calls;
+}

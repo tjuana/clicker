@@ -8,8 +8,6 @@ import { emptyRace, newCar } from '../src/modes/race/state';
 import { buildTrack, point, project, type TrackData } from '../src/modes/race/track';
 import { TRACKS } from '../src/modes/race/tracks';
 
-const ids = ['ring', 'monza15', 'monza20'];
-
 describe('monza geometry', () => {
   for (const id of ['monza15', 'monza20']) {
     const data = TRACKS[id] as TrackData;
@@ -48,63 +46,74 @@ function median(a: number[]): number {
   return s[Math.floor(s.length / 2)] ?? 0;
 }
 
-describe('simulation (informative)', () => {
-  for (const id of ids) {
-    it(`20 bots on ${id}`, () => {
-      const track = buildTrack(TRACKS[id] as TrackData);
-      const cars = Array.from({ length: 20 }, (_, s) => newCar(s, `b${s}`, true));
-      let state = startRace(emptyRace(id, 1, cars), track, RACE);
-      const lapTimes: number[] = [];
-      const best = state.cars.map(() => Number.POSITIVE_INFINITY);
-      const prog = state.cars.map((c) => {
-        void c;
-        return Number.NEGATIVE_INFINITY;
-      });
-      const since = state.cars.map(() => 0);
-      let stuck = 0;
-      let wallTicks = 0;
-      let wallCarTicks = 0;
-      const t0 = performance.now();
-      let ticks = 0;
-      while (!over(state, RACE)) {
-        const r = stepRace(state, track, RACE);
-        state = r.state;
-        ticks += 1;
-        for (const l of r.changes.laps) if (l.time !== null) lapTimes.push(l.time);
-        let any = false;
-        state.cars.forEach((c: Car, i) => {
-          if (c.wall > 0) {
-            any = true;
-            wallCarTicks += 1;
-          }
-          if (c.finish !== null) return;
-          const p =
-            (c.lap - 1) * track.length +
-            (track.pieces[c.piece]?.start ?? 0) +
-            project(track, c.piece, c.x, c.y).along;
-          if (p > (prog[i] ?? 0) + 40) {
-            prog[i] = p;
-            since[i] = 0;
-          } else {
-            since[i] = (since[i] ?? 0) + 1;
-            stuck = Math.max(stuck, since[i] ?? 0);
-          }
-        });
-        if (any) wallTicks += 1;
+interface Race {
+  /** Per car, the tick of each lap line it crossed forward. */
+  crossings: number[][];
+  lapTimes: number[];
+  /** The longest run of ticks a car went without gaining ground on its best progress so far. */
+  longestStall: number;
+  finishers: number;
+}
+
+const FPS = 30;
+/** A car that gains less than this much ground in a second is not making progress. */
+const PROGRESS = TILE / 10;
+
+function race(id: string): Race {
+  const track = buildTrack(TRACKS[id] as TrackData);
+  const cars = Array.from({ length: 20 }, (_, s) => newCar(s, `b${s}`, true));
+  let state = startRace(emptyRace(id, 1, cars), track, RACE);
+  const crossings: number[][] = cars.map(() => []);
+  const lapTimes: number[] = [];
+  // Ground gained, measured once a second against the best place a second ago.
+  const window: number[][] = cars.map(() => []);
+  let longestStall = 0;
+  const stall = cars.map(() => 0);
+  while (!over(state, RACE)) {
+    const step = stepRace(state, track, RACE);
+    state = step.state;
+    for (const l of step.changes.laps) {
+      crossings[l.slot]?.push(state.tick);
+      if (l.time !== null) lapTimes.push(l.time);
+    }
+    state.cars.forEach((c: Car, i) => {
+      if (c.finish !== null) return;
+      const ground =
+        (c.lap - 1) * track.length +
+        (track.pieces[c.piece]?.start ?? 0) +
+        project(track, c.piece, c.x, c.y).along;
+      const past = window[i] as number[];
+      past.push(ground);
+      if (past.length > FPS) {
+        const before = past.shift() ?? ground;
+        stall[i] = ground - before < PROGRESS ? (stall[i] ?? 0) + 1 : 0;
+        longestStall = Math.max(longestStall, stall[i] ?? 0);
       }
-      const ms = (performance.now() - t0) / ticks;
-      const laps = state.cars.map((c) => (c.finish !== null ? 3 : Math.max(0, c.lap - 1)));
-      const finishers = state.cars.filter((c) => c.finish !== null).length;
-      void best;
-      const s = (t: number) => (t / 30).toFixed(1);
-      process.stdout.write(
-        `SIM ${id}: length ${(track.length / TILE).toFixed(2)} tiles, ticks ${ticks} (${s(ticks)} s), ` +
-          `laps/car min ${Math.min(...laps)} max ${Math.max(...laps)} mean ${(laps.reduce((a, b) => a + b, 0) / 20).toFixed(2)}, ` +
-          `finishers ${finishers}/20, lap time median ${s(median(lapTimes))} min ${s(Math.min(...lapTimes))} max ${s(Math.max(...lapTimes))} s, ` +
-          `longest no-progress ${stuck} ticks (${s(stuck)} s), ticks with a car at a wall ${wallTicks}, car-ticks at wall ${wallCarTicks}, ` +
-          `${ms.toFixed(3)} ms/tick\n`,
-      );
-      expect(ticks).toBeGreaterThan(0);
+    });
+  }
+  return {
+    crossings,
+    lapTimes,
+    longestStall,
+    finishers: state.cars.filter((c) => c.finish !== null).length,
+  };
+}
+
+describe('twenty bots race three laps', () => {
+  for (const id of ['monza15', 'monza20']) {
+    const first = race(id);
+    it(`${id}: every car finishes, with a median lap of 28 to 38 seconds`, () => {
+      expect(first.finishers).toBe(20);
+      const seconds = median(first.lapTimes) / FPS;
+      expect(seconds).toBeGreaterThanOrEqual(28);
+      expect(seconds).toBeLessThanOrEqual(38);
+    });
+    it(`${id}: no car goes a second without gaining ground`, () => {
+      // The window needs a second of history, so the standing start is not counted.
+      expect(first.longestStall).toBeLessThanOrEqual(0);
+    });
+    it(`${id}: the same race twice gives the same laps for every car`, () => {
+      expect(race(id).crossings).toEqual(first.crossings);
     });
   }
 });
