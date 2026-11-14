@@ -59,6 +59,94 @@ describe('a track that runs too close to itself', () => {
   });
 });
 
+describe('a track whose corridor crosses itself', () => {
+  const L = (radius: number, angle: number): Piece => ({
+    kind: 'arc',
+    radius,
+    angle,
+    turn: 'left',
+  });
+
+  const top = [S(1), S(1)];
+  const bottom = [S(4), S(4)];
+  const end = [R(1, 180), S(2), S(2), CLOSE];
+
+  /**
+   * A stadium with a full loop to the right on its first straight, which sweeps across the
+   * opposite straight, and one to the left, outside, on the other: the loops cancel, so the
+   * track still turns one turn and closes. A loop is two half-turns: one arc may not be 360.
+   */
+  function loops(radius: number): TrackData {
+    return {
+      ...base,
+      pieces: [
+        S(1),
+        R(radius, 180),
+        R(radius, 180),
+        S(1),
+        R(1, 180),
+        S(4),
+        L(radius, 180),
+        L(radius, 180),
+        S(4),
+        ...end,
+      ],
+    };
+  }
+
+  it('is refused, and the fault names two pieces', () => {
+    expect(faultOf(loops(1.5))).toMatch(/piece \d+ and piece \d+/);
+  });
+
+  it('loads without the loops, so it is they that are refused', () => {
+    const plain: TrackData = { ...base, pieces: [...top, R(1, 180), ...bottom, ...end] };
+    expect(() => buildTrack(plain)).not.toThrow();
+  });
+});
+
+describe('a piece that is nothing', () => {
+  it('is refused when an arc sweeps so little that it rounds to no heading step', () => {
+    // 0.04 degrees is 0.46 of one of 4096 steps; the rest of the half-turn keeps the sum at 360.
+    const pieces = [S(1), R(1.5, 179.96), R(1.5, 0.04), S(2), S(2), S(2), R(1.5, 180)];
+    const data = { ...base, pieces: [...pieces, S(2), S(2), CLOSE] };
+    expect(() => buildTrack(data)).toThrow(TrackError);
+  });
+
+  it('is refused when a straight is so short that it has no length in units', () => {
+    const data = { ...stadium(1.5), pieces: [S(0.00001), ...stadium(1.5).pieces] };
+    // (a straight of 0.1 unit; the rest is a track that loads)
+    expect(() => buildTrack(data)).toThrow(TrackError);
+  });
+
+  it('loads the same track with the arc and the straight made whole', () => {
+    const pieces = [S(1), R(1.5, 179), R(1.5, 1), S(2), S(2), S(2), R(1.5, 180), S(2), S(2), CLOSE];
+    expect(() => buildTrack({ ...base, pieces })).not.toThrow();
+  });
+});
+
+describe('the grid across the corridor', () => {
+  const columns = (gridColumns: number, width = 1): TrackData => ({
+    ...stadium(1.5),
+    width,
+    gridColumns,
+  });
+
+  it('is refused when its columns would be closer than a car is wide', () => {
+    expect(() => buildTrack(columns(2))).not.toThrow();
+    expect(() => buildTrack(columns(8))).toThrow(TrackError);
+  });
+
+  it.each([0, 2.5, -1, Number.NaN])('is refused for %s columns', (gridColumns) => {
+    expect(() => buildTrack(columns(gridColumns))).toThrow(TrackError);
+  });
+
+  it('is accepted for the columns the shipped tracks have', () => {
+    for (const id of ['ring', 'monza15', 'monza20']) {
+      expect(() => buildTrack(TRACKS[id] as TrackData), id).not.toThrow();
+    }
+  });
+});
+
 describe('the closure tolerance', () => {
   it('refuses a track that misses its start by 0.02 tile, giving the miss in units', () => {
     // The two half-turns shift the line by twice their radius each: 2 x 0.01 tile too much.

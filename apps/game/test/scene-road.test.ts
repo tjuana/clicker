@@ -214,18 +214,26 @@ describe.each(TRACK_IDS)('the road of %s, built from the rules geometry', (id) =
     expect(clashes).toEqual([]);
   });
 
-  it('bounds every vertex of every strip', () => {
-    const { minX, minZ, maxX, maxZ } = road.bounds;
-    expect(maxX).toBeGreaterThan(minX);
-    expect(maxZ).toBeGreaterThan(minZ);
-    for (const geometry of [road.asphalt, road.kerb, road.verge]) {
-      for (const [x, z] of vertices(geometry)) {
-        expect(x).toBeGreaterThanOrEqual(minX);
-        expect(x).toBeLessThanOrEqual(maxX);
-        expect(z).toBeGreaterThanOrEqual(minZ);
-        expect(z).toBeLessThanOrEqual(maxZ);
+  it('bounds the corridor tightly: each side is the outermost wall point, to 0.05 tile', () => {
+    // Not read off the strips: the walls sampled densely with the rules' own `point`, so a bound
+    // that is too small (a strip sticking out) or too large (a margin left in) both fail.
+    let minX = Number.POSITIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    for (const lateral of [-track.wall, track.wall]) {
+      for (const s of edge(lateral)) {
+        minX = Math.min(minX, s.ax);
+        maxX = Math.max(maxX, s.ax);
+        minZ = Math.min(minZ, s.az);
+        maxZ = Math.max(maxZ, s.az);
       }
     }
+    const { bounds } = road;
+    expect(Math.abs(bounds.minX - minX)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(bounds.maxX - maxX)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(bounds.minZ - minZ)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(bounds.maxZ - maxZ)).toBeLessThanOrEqual(0.05);
   });
 
   it('is built once and kept', () => {
