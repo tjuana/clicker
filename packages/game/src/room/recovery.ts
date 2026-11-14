@@ -1,5 +1,7 @@
 import { modeFor } from '../modes';
 import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config';
+import type { RaceState } from '../modes/race/state';
+import { TRACK_IDS, TRACKS } from '../modes/race/tracks';
 import type { Player, RoomState } from './state';
 
 /**
@@ -39,7 +41,21 @@ export function upgradeStored(state: RoomState): RoomState {
     const old: Omit<Player, 'bot'> & { bot?: boolean } = player;
     players[playerId] = { ...player, bot: old.bot === true };
   }
-  return { ...state, players, settings };
+  // A track the game no longer has would throw in the rules at run time; it becomes the default
+  // here, once, where storage is read.
+  if (!(TRACK_IDS as readonly string[]).includes(settings.track)) {
+    settings.track = DEFAULT_ROOM_SETTINGS.track;
+  }
+  let modeState = state.modeState;
+  if (state.mode === 'race') {
+    const race = modeState as RaceState;
+    // The cars keep their places and times: a finished race still has standings to show, and a
+    // round that has not started rebuilds its grid on the next start.
+    if (TRACKS[race.track] === undefined) {
+      modeState = { ...race, track: DEFAULT_ROOM_SETTINGS.track };
+    }
+  }
+  return { ...state, players, settings, modeState };
 }
 
 /**
