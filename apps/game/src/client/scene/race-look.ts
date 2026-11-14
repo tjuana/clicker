@@ -26,32 +26,36 @@ export const PIXEL_RATIO: [number, number] = [1, 2];
 
 /** How many times a texture repeats over one tile, per material: the tiles' own UVs are palette coordinates. */
 export const REPEAT = { road: 3, grass: 2, kerb: 2 };
+/** Half the asphalt's width on a track of width 1, in tiles (design section 2); the kerb runs from there to the rules' `road`. */
+export const ASPHALT_HALF = 0.345;
+/** The most a chord of the drawn road may stray from the true arc, in tiles; `scene-road.test.ts` holds it at 0.01. */
+export const CHORD_ERROR = 0.004;
 export const ROAD_ROUGHNESS = 0.85;
 /** Kerb stones are the Kit's near-white; a touch under 1 so the sun does not clip them. */
 export const KERB_COLOUR = '#e8e8e8';
 export const KERB_ROUGHNESS = 0.7;
 
-/** The ground reaches past the horizon haze of the camera; textured like the tiles' own grass. */
+/** The ground reaches past the horizon haze of the camera; textured like the road's grass. */
 export const GROUND_SIZE = 200;
 /** Grass repeats per unit of ground: same density as the tiles' (REPEAT.grass). */
 export const GROUND_REPEAT = REPEAT.grass;
 /**
- * Below the tiles' surface, or it z-fights with their grass. Not found by eye: at the farthest
- * tile a camera sees (about 14.8 tiles) a 24-bit depth buffer with near 0.02 steps 0.00065, and
- * the gap to the grass (at y = 0 with `TILE_LIFT`) is about 4.6 times that. `test/scene-depth.test.ts`
- * holds the signed gap at twice the step, so a ground above the grass or a changed lift fails.
+ * Below the road's surface, or it z-fights with the verge. Not found by eye: `test/scene-depth.test.ts`
+ * holds the signed gap between the lowest verge vertex (at `ROAD_Y`) and the ground at twice the
+ * 24-bit depth step at the farthest distance a camera sees on each track, so a ground above the
+ * verge or a changed lift fails.
  */
 export const GROUND_Y = -0.003;
-/** The grass is a little darker and cooler than the texture: untinted, the tiles' verge read tan against the ground. */
+/** The grass is a little darker and cooler than the texture: untinted, the verge read tan against the ground. */
 export const GRASS_TINT = '#9ab88a';
 
-/** Lifts the tiles off the ground plane: the Kit's root node sits 0.01 low. */
-export const TILE_LIFT = 0.01;
+/** Height of the road's strips above y = 0, clear of the ground plane under them. */
+export const ROAD_Y = 0.01;
 
 /** Barriers: red and white blocks, in tile units. */
 export const BARRIER = {
-  /** How far from the centreline: just outside the wall at 0.5 so the car's contact reads as touching. */
-  lateral: 0.52,
+  /** How far outside the wall line the blocks stand, in tiles: the car's contact reads as touching. */
+  gap: 0.02,
   height: 0.12,
   thickness: 0.06,
   /** Blocks per tile of centreline, at least two a piece. */
@@ -60,6 +64,8 @@ export const BARRIER = {
   straightShare: 0.985,
   /** On a curve straight blocks meet at an angle, so their inner corners need more room. */
   curveShare: 0.9,
+  /** A tight inner wall limits a block to what its own inner corners allow; this is the margin kept under that limit. */
+  innerFit: 0.97,
   /** Inner arcs of the small corner shrink to nothing; below this radius no block is laid. */
   minRadius: 0.05,
   /** Two thicknesses: where two walls meet at a right angle (the inside of a small corner) their squares would cross. */
