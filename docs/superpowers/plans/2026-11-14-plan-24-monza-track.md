@@ -182,4 +182,68 @@ store's settings actions (where `setSpeed` is sent), `apps/game/src/client/strin
 
 ## Where reality changed the plan
 
-(Filled in while the plan runs.)
+- **Task 1 broke the client.** The new piece format (`length`, `radius`/`angle`, `close`) broke the
+  tile renderer, which read `tiles`/`size`. The `graphics` agent taught `ring-track.ts` the new
+  format for the Ring only; it went with Task 4 as planned. The same commit carries both sides of
+  the format change.
+- **The prototype's `atan2` test was weak:** it checked the whole-step angle only, so an error of
+  three fine units (of 64 a step) passed. Task 2 added a fine-resolution test against the angle of
+  the integer vector (±2 fine units; against `h × FINE` it cannot pass, because rounding the vector
+  alone moves the angle up to 5 fine units at radius one tile).
+- **Task 2's test tracks had to be redesigned:** a track needs at least 8 pieces and a closing
+  straight longer than zero, and a closed loop of N straights and four corners is the shape that
+  closes exactly for any N. Growth is counted with a new `mathCost` instrument in `complexity.ts`,
+  which counts `Math` calls, because the work happens in indexed loops `traversalCost` cannot see.
+- **The settings type** was `CyclesSettings`; with the track in it, it is `RoomSettings`.
+- **Protocol version 5:** the race's lobby data gained a required `track`, which a strict version-4
+  client rejects; the version was bumped by its own policy.
+- **Between Task 3 and Task 4 the default race could not be drawn** (the default became Monza while
+  the client still drew tiles). The e2e ran after Task 5.
+- **The road's barriers** sit at the wall line plus 0.02 tile at any width, not at a fixed 0.52; on
+  tight inner walls a block's length is limited by the box's own geometry, so the blocks on
+  Monza 2×'s radius-1.3 chicanes do not overlap.
+- **The two Monza widths share one centreline,** so their outlines in the lobby are the same; the
+  labels tell them apart ("Temple of Speed 1.5×" and "2×"). The prototype had named them
+  "Monza 1.5" and "Monza 2"; they are "Temple of Speed", as the spec says.
+- **The lobby** also renamed the mode "Ring race" to "Race" and the how-to-play line to "round the
+  track", and the pressed track's lap length takes the pressed ink.
+- **`cycles.test.ts`, the alarm-bound flake from plan 21,** now fails one test in most full runs
+  of the app suite (a different test each time); alone it passes 26 of 26 every time. The new room
+  tests add load. The fix is on the owner's branch `claude/magical-rosalind-0a3412`.
+
+## What the review found
+
+An Opus review of `main...plan-24-monza-track` found no defect in the geometry, the portal walk or
+the room flow on the three shipped tracks (round trip within 2–3 units across the corridor; joins
+exact; the start line and lap counting correct; determinism sound). Each finding was reproduced as
+a failing test, or shown to be unguarded by a planted defect, before it was fixed:
+
+1. **A stored room whose track id is gone crashed** on every start, and a stored results-phase race
+   on every snapshot. Task 7 would have set this off. Fixed: `upgradeStored` maps an unknown id to
+   the default, in the settings and in the race state.
+2. **Three width-dependent behaviours had no test** (the bots' lanes, the grid's spacing, the grass
+   flag on a wide track): breaking each left the suite green. Tests on `monza20` now catch each.
+3. **An arc that rounds to zero heading steps built and yielded NaN.** Fixed: a piece that rounds to
+   nothing is refused.
+4. **The validator did not check that a grid row fits across the corridor.** Fixed: an integer
+   `gridColumns ≥ 1`, columns at least a car apart, the outer one inside the road; the pitch formula
+   is shared with the grid itself.
+5. **The scene drew the room's setting, not the track raced:** the host may pick a track in the
+   results phase, which would have redrawn the road under the finished cars. Fixed: the race model's
+   track wins.
+6. **Smaller:** the dead `RaceConfig.wall` removed; a bounds test that could not fail replaced by a
+   tight-bounds test; a genuine crossing added to the overlap test; `checkClearance`'s cost comment
+   corrected.
+
+For plan 25 the review noted: the bump grid's one-tile cells cannot reach a 1.5-tile tow, so the
+slipstream needs larger cells or a wider scan; `RoomSettings` lives in the light cycles' config and
+imports the race's `TrackId`; the bots' corner-speed table is in absolute units, so a per-track
+speed factor has to scale it.
+
+**Verified:** unit 503 (rules) + 130 (protocol) + 417 (app; the one failure in full runs is the
+flake above, 26 of 26 alone ×3); e2e 35 passed, 1 skipped (the phone-only test on desktop) before
+the review fixes, and the track and race specs green after them; types and Biome clean. Frame
+cost on `measure` (race on Temple of Speed 1.5×, 20 players): GPU median 0.93 ms at dpr 1 and
+2.77 ms at dpr 2, 17 draw calls, 71k triangles — the Ring's figures before this plan were 0.9 and
+2.6–2.7 ms, 17 calls, 67k. Screenshots of the picker at 1280 and 390 px and of races on all three
+tracks were looked at.

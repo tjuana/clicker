@@ -203,6 +203,20 @@ purity green). Where it differs from the sections above, this wins:
   The Ring's behavioural tests passed unchanged on arcs. The 33-second lap is what plan 25's
   earned speed brings to about 30.
 
+## 9b. Decided while building plan 24 (2026-11-14)
+
+- **Validator, in full:** the turns sum to one turn; the closing straight misses by under 0.01
+  tile; every arc's radius ≥ half the width; no piece rounds to nothing (an arc of zero heading
+  steps, a straight of zero units); `gridColumns` is an integer ≥ 1 whose columns stand at least a
+  car apart, the outer one inside the road; non-adjacent stretches stay `2 × half width + 0.1 tile`
+  apart; the grid fits on the straights before the line.
+- **A stored room whose track no longer exists** races on the default, in its settings and in its
+  race state.
+- **The scene draws the track being raced** (the race model's), not the room's next choice.
+- **Protocol version 5.** The race's lobby data carries `track`.
+- **Names:** both widths are "Temple of Speed", told apart in the lobby by "1.5×" and "2×"; the mode
+  is called "Race".
+
 ## 10. Plans
 
 Two plans, each ending in a race the owner can drive:
