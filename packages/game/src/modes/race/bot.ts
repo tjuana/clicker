@@ -63,16 +63,40 @@ function chooseLane(
     }
   }
   if (blocker === null) return lane;
+  const swerveMax = bot.swerveMax * track.width;
 
   const want =
     blocker.lateral > 0
-      ? Math.max(-bot.swerveMax, blocker.lateral - bot.swerve)
-      : Math.min(bot.swerveMax, blocker.lateral + bot.swerve);
+      ? Math.max(-swerveMax, blocker.lateral - bot.swerve)
+      : Math.min(swerveMax, blocker.lateral + bot.swerve);
   const taken = near.some((o) => {
     const alongside = Math.abs(wrap(o.ahead + length / 2) - length / 2);
     return alongside < bot.freeGap && Math.abs(o.lateral - want) < bot.freeWidth;
   });
   return taken ? lane : want;
+}
+
+/** Lanes grow with the corridor: 3 at width 1, 5 at width 2, spread evenly about the centreline. */
+export function laneCount(track: Track): number {
+  return Math.round(1 + 2 * track.width);
+}
+
+function laneOf(slot: number, track: Track, config: RaceConfig): number {
+  const n = laneCount(track);
+  return Math.round(((2 * (slot % n) - (n - 1)) * config.bot.lane * track.width) / 2);
+}
+
+/**
+ * Speed to hold through an arc of the centreline radius `rc`: today's three points (0.5, 1.5
+ * and 2.5 tiles are 130, 184 and 218 units a tick) joined by straight lines, held flat beyond.
+ */
+export function arcSpeed(rc: number, config: RaceConfig): number {
+  const [a, b, c] = config.bot.cornerSpeed;
+  const t = rc / TILE;
+  if (t <= 0.5) return a;
+  if (t >= 2.5) return c;
+  if (t <= 1.5) return a + Math.round(((rc - TILE / 2) * (b - a)) / TILE);
+  return b + Math.round(((rc - 1.5 * TILE) * (c - b)) / TILE);
 }
 
 /** The speed to hold: top speed at the bot's pace, or less for the slowest corner it will reach. */
@@ -89,9 +113,9 @@ function speedLimit(car: Car, along: number, track: Track, config: RaceConfig): 
   let distance = (pieces[at]?.length ?? 0) - along;
   const take = (i: number) => {
     const piece = pieces[i];
-    if (piece?.kind !== 'corner') return;
-    const size = Math.round((piece.rc + TILE / 2) / TILE);
-    limit = Math.min(limit, bot.cornerSpeed[size - 1] ?? limit);
+    if (piece?.kind !== 'arc') return;
+    // The slowest arc within reach counts, so the two arcs of a chicane read as one corner.
+    limit = Math.min(limit, arcSpeed(piece.rc, config));
   };
   take(at);
   while (distance < reach) {
@@ -119,7 +143,7 @@ export function decide(
   const { pieces } = track;
   const here = project(track, car.piece, car.x, car.y);
   const mine = (pieces[car.piece]?.start ?? 0) + here.along;
-  const lane = chooseLane(index, cars, bins, track, config, mine, ((car.slot % 3) - 1) * bot.lane);
+  const lane = chooseLane(index, cars, bins, track, config, mine, laneOf(car.slot, track, config));
 
   const ahead =
     bot.lookBase + Math.round((bot.lookSpeed * Math.max(0, car.speed)) / config.topSpeed);

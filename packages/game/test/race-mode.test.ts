@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CYCLES_SETTINGS } from '../src/modes/cycles/config';
+import { DEFAULT_ROOM_SETTINGS } from '../src/modes/cycles/config';
 import { random } from '../src/modes/cycles/random';
 import { carsInOrder, onField, raceMode } from '../src/modes/race';
 import { RACE } from '../src/modes/race/config';
@@ -10,7 +10,8 @@ import { TRACKS } from '../src/modes/race/tracks';
 import { config as gameConfig } from './support';
 
 const config = gameConfig();
-const settings = DEFAULT_CYCLES_SETTINGS;
+// These tests were written against the Ring's geometry; the room's default track is another one.
+const settings = { ...DEFAULT_ROOM_SETTINGS, track: 'ring' } as const;
 
 function build(ids: string[], humans: Set<string>): RaceState {
   let state = raceMode.create(42);

@@ -83,7 +83,7 @@ function steer(car: Car, config: RaceConfig): void {
  * Returns how the start line was crossed on the way, +1 forward and -1 backward.
  */
 export function drive(car: Car, track: Track, config: RaceConfig): number {
-  const onRoad = Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= config.road;
+  const onRoad = Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
   const top = Math.round(((onRoad ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
   accelerate(car, config, top);
   if (!onRoad && car.speed > config.grassSpeed) {
@@ -113,7 +113,7 @@ export function drive(car: Car, track: Track, config: RaceConfig): number {
  * zero speed, where the wheel does nothing, and never gets out.
  */
 function wall(car: Car, track: Track, config: RaceConfig): boolean {
-  const limit = config.wall - config.radius;
+  const limit = track.wall - config.radius;
   let deepest = 0;
   let along = 0;
   let side = 0;

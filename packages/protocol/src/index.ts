@@ -17,6 +17,7 @@ export {
   resyncSchema,
   setModeSchema,
   setSpeedSchema,
+  setTrackSchema,
   setWallsSchema,
   startSchema,
 } from './client';

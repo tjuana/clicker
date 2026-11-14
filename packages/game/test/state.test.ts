@@ -12,7 +12,7 @@ describe('createRoomState', () => {
       nextSeq: 1,
       round: null,
       notice: null,
-      settings: { speed: 8, walls: 'always' },
+      settings: { speed: 8, walls: 'always', track: 'monza15' },
       modeState: { scores: {}, results: null },
     });
   });

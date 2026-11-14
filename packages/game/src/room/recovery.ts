@@ -1,5 +1,7 @@
 import { modeFor } from '../modes';
-import { type CyclesSettings, DEFAULT_CYCLES_SETTINGS } from '../modes/cycles/config';
+import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config';
+import type { RaceState } from '../modes/race/state';
+import { TRACK_IDS, TRACKS } from '../modes/race/tracks';
 import type { Player, RoomState } from './state';
 
 /**
@@ -25,19 +27,35 @@ export function abortRound(state: RoomState): RoomState {
  */
 export function upgradeStored(state: RoomState): RoomState {
   const stored = state as Omit<RoomState, 'settings'> & {
-    settings?: CyclesSettings;
-    speed?: CyclesSettings['speed'];
+    settings?: RoomSettings;
+    speed?: RoomSettings['speed'];
   };
-  const settings: CyclesSettings = stored.settings ?? {
-    ...DEFAULT_CYCLES_SETTINGS,
-    speed: stored.speed ?? DEFAULT_CYCLES_SETTINGS.speed,
+  // Spread over the defaults: a settings object stored before `track` (or `walls`) existed
+  // gets what it lacked.
+  const settings: RoomSettings = {
+    ...DEFAULT_ROOM_SETTINGS,
+    ...(stored.settings ?? { speed: stored.speed ?? DEFAULT_ROOM_SETTINGS.speed }),
   };
   const players: Record<string, Player> = {};
   for (const [playerId, player] of Object.entries(state.players)) {
     const old: Omit<Player, 'bot'> & { bot?: boolean } = player;
     players[playerId] = { ...player, bot: old.bot === true };
   }
-  return { ...state, players, settings };
+  // A track the game no longer has would throw in the rules at run time; it becomes the default
+  // here, once, where storage is read.
+  if (!(TRACK_IDS as readonly string[]).includes(settings.track)) {
+    settings.track = DEFAULT_ROOM_SETTINGS.track;
+  }
+  let modeState = state.modeState;
+  if (state.mode === 'race') {
+    const race = modeState as RaceState;
+    // The cars keep their places and times: a finished race still has standings to show, and a
+    // round that has not started rebuilds its grid on the next start.
+    if (TRACKS[race.track] === undefined) {
+      modeState = { ...race, track: DEFAULT_ROOM_SETTINGS.track };
+    }
+  }
+  return { ...state, players, settings, modeState };
 }
 
 /**

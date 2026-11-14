@@ -118,7 +118,7 @@ describe('what one bot decides', () => {
 
   it('brakes for a tight corner it is too fast for', () => {
     // The Ring's third piece is a straight into a size-1 corner a few pieces on.
-    const tight = track.pieces.findIndex((p) => p.kind === 'corner' && p.rc < TILE);
+    const tight = track.pieces.findIndex((p) => p.kind === 'arc' && p.rc < TILE);
     const before = tight - 1;
     const length = track.pieces[before]?.length ?? 0;
     const keys = keysOf(bot(before, length - 600, 0, RACE.topSpeed));
@@ -155,7 +155,7 @@ describe('the cost of a decision', () => {
         kind: 'straight' as const,
         x: i * 2 * TILE,
         y: TILE / 2,
-        dir: 0,
+        heading: 0,
         start: i * 2 * TILE,
         length: 2 * TILE,
       }));
@@ -186,7 +186,7 @@ describe('the cost of a decision', () => {
         kind: 'straight' as const,
         x: i * TILE,
         y: TILE / 2,
-        dir: 0,
+        heading: 0,
         start: i * TILE,
         length: TILE,
       }));

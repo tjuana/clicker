@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   CYCLES_CONFIG,
   cyclesConfigFor,
-  DEFAULT_CYCLES_SETTINGS,
+  DEFAULT_ROOM_SETTINGS,
   WALL_MODES,
 } from '../src/modes/cycles/config';
+import { carsInOrder } from '../src/modes/race';
 import { apply } from '../src/room/apply';
+import { configFor } from '../src/room/config';
 import { upgradeStored } from '../src/room/recovery';
 import { createRoomState, type RoomState } from '../src/room/state';
-import { lobbyWithHost, run } from './support';
+import { lobbyWithHost, raceOf, run } from './support';
 
 function cyclesLobby(): RoomState {
   return run(lobbyWithHost(), [{ type: 'setMode', playerId: 'host', mode: 'cycles' }]);
@@ -16,9 +18,9 @@ function cyclesLobby(): RoomState {
 
 describe('the walls a host can choose', () => {
   it('start as they always were', () => {
-    expect(DEFAULT_CYCLES_SETTINGS).toEqual({ speed: 8, walls: 'always' });
+    expect(DEFAULT_ROOM_SETTINGS).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
     expect(WALL_MODES).toEqual(['always', 'button']);
-    expect(createRoomState().settings).toEqual(DEFAULT_CYCLES_SETTINGS);
+    expect(createRoomState().settings).toEqual(DEFAULT_ROOM_SETTINGS);
   });
 });
 
@@ -65,7 +67,7 @@ describe('setWalls', () => {
       { type: 'setWalls', playerId: 'host', walls: 'button' },
     ]);
 
-    expect(state.settings).toEqual({ speed: 16, walls: 'button' });
+    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'monza15' });
   });
 
   it('lets the host choose again once the results are in', () => {
@@ -145,7 +147,7 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...legacy, speed: 12 } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 12, walls: 'always' });
+    expect(synced.settings).toEqual({ speed: 12, walls: 'always', track: 'monza15' });
   });
 
   it('reads as the defaults when it had no speed either', () => {
@@ -153,12 +155,62 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored(legacy as unknown as RoomState);
 
-    expect(synced.settings).toEqual(DEFAULT_CYCLES_SETTINGS);
+    expect(synced.settings).toEqual(DEFAULT_ROOM_SETTINGS);
+  });
+
+  it('races on the default track when its settings had none', () => {
+    const lobby = cyclesLobby();
+    const { track: _track, ...before } = lobby.settings;
+
+    const synced = upgradeStored({ ...lobby, settings: before } as unknown as RoomState);
+
+    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
   });
 
   it('keeps settings that were stored', () => {
     const stored = run(cyclesLobby(), [{ type: 'setWalls', playerId: 'host', walls: 'button' }]);
 
     expect(upgradeStored(stored).settings.walls).toBe('button');
+  });
+});
+
+describe('a room stored with a track the game no longer has', () => {
+  const raceConfig = configFor('race');
+
+  function raceRoom(): RoomState {
+    return run(
+      lobbyWithHost(),
+      [
+        { type: 'join', playerId: 'guest', connectionId: 'c-guest', name: 'Guest' },
+        { type: 'setMode', playerId: 'host', mode: 'race' },
+      ],
+      0,
+      raceConfig,
+    );
+  }
+
+  it('reads as the default track in its settings, and a round can still start', () => {
+    const lobby = raceRoom();
+    const stored = { ...lobby, settings: { ...lobby.settings, track: 'gone' } };
+
+    const synced = upgradeStored(stored as unknown as RoomState);
+
+    expect(synced.settings.track).toBe('monza15');
+    const started = apply(synced, { type: 'start', playerId: 'host' }, 0, raceConfig);
+    expect(started.state.phase).toBe('countdown');
+    expect(raceOf(started.state).track).toBe('monza15');
+  });
+
+  it('reads a finished race so that its standings can still be built', () => {
+    const started = run(raceRoom(), [{ type: 'start', playerId: 'host' }], 0, raceConfig);
+    const stored = {
+      ...started,
+      phase: 'results' as const,
+      modeState: { ...raceOf(started), track: 'gone' },
+    };
+
+    const synced = upgradeStored(stored as unknown as RoomState);
+
+    expect(() => carsInOrder(raceOf(synced))).not.toThrow();
   });
 });

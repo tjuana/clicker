@@ -85,6 +85,7 @@ function Room({ roomId, onLeave }: { roomId: string; onLeave: () => void }) {
       setMode: (mode) => connectionRef.current?.setMode(mode),
       setSpeed: (speed) => connectionRef.current?.setSpeed(speed),
       setWalls: (walls) => connectionRef.current?.setWalls(walls),
+      setTrack: (track) => connectionRef.current?.setTrack(track),
       addBot: () => connectionRef.current?.addBot(),
       removeBot: () => connectionRef.current?.removeBot(),
     }),

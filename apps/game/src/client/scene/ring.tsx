@@ -1,4 +1,4 @@
-import { TRACKS } from '@clicker/game';
+import { TRACK_IDS, type TrackId } from '@clicker/game';
 import { Environment } from '@react-three/drei';
 import { Canvas, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo } from 'react';
@@ -16,7 +16,6 @@ import {
   TextureLoader,
   Vector3,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FrameMeter } from './frame-meter';
 import { RaceEffects, Racers } from './race';
 import {
@@ -36,26 +35,8 @@ import {
   SUN,
   TONE_MAPPING,
 } from './race-look';
-import {
-  bake,
-  blocks,
-  bounds,
-  LAYERS,
-  type ModelName,
-  placements,
-  type Walked,
-  walk,
-} from './ring-track';
+import { buildRoad, type Road } from './road';
 
-const MODELS: Record<ModelName, string> = {
-  straight: 'roadStraight',
-  corner1: 'roadCornerSmall',
-  corner2: 'roadCornerLarge',
-  corner3: 'roadCornerLarger',
-};
-const MODEL_URLS = [MODELS.straight, MODELS.corner1, MODELS.corner2, MODELS.corner3].map(
-  (name) => `${ASSETS}/${name}.glb`,
-);
 const TEXTURE_URLS = [
   `${ASSETS}/asphalt_track_diff_1k.jpg`,
   `${ASSETS}/asphalt_track_nor_gl_1k.jpg`,
@@ -67,11 +48,11 @@ const TEXTURE_URLS = [
 const spot = new Object3D();
 const paint = new Color();
 
-/** The tiles baked into three meshes, the barriers around them and the grass under it all. */
-function Track({ pieces }: { pieces: readonly Walked[] }) {
+/** The road's three strips, the barriers around them and the grass under it all. */
+function Track({ id }: { id: TrackId }) {
   const gl = useThree((state) => state.gl);
-  const gltfs = useLoader(GLTFLoader, MODEL_URLS);
   const textures = useLoader(TextureLoader, TEXTURE_URLS);
+  const road = useMemo(() => buildRoad(id), [id]);
 
   const built = useMemo(() => {
     const [asphalt, asphaltNormal, grass, grassNormal] = textures as [
@@ -88,26 +69,14 @@ function Track({ pieces }: { pieces: readonly Walked[] }) {
     asphalt.colorSpace = SRGBColorSpace;
     grass.colorSpace = SRGBColorSpace;
 
-    const sceneAt = (i: number): Object3D => {
-      const gltf = gltfs[i];
-      if (gltf === undefined) throw new Error(`model ${i} did not load`);
-      return gltf.scene;
-    };
-    const models = {
-      straight: sceneAt(0),
-      corner1: sceneAt(1),
-      corner2: sceneAt(2),
-      corner3: sceneAt(3),
-    };
-    const geometry = bake(models, placements(pieces));
     const materials = {
-      road: new MeshStandardMaterial({
+      asphalt: new MeshStandardMaterial({
         map: asphalt,
         normalMap: asphaltNormal,
         roughness: ROAD_ROUGHNESS,
         metalness: 0,
       }),
-      grass: new MeshStandardMaterial({
+      verge: new MeshStandardMaterial({
         map: grass,
         normalMap: grassNormal,
         color: GRASS_TINT,
@@ -126,13 +95,16 @@ function Track({ pieces }: { pieces: readonly Walked[] }) {
       roughness: 1,
       color: GRASS_TINT,
     });
-    const groundGeometry = new PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
+    // At least today's size; a track wider than that would show the ground's edge.
+    const { minX, maxX, minZ, maxZ } = road.bounds;
+    const size = Math.max(GROUND_SIZE, 2 * Math.max(maxX - minX, maxZ - minZ));
+    const groundGeometry = new PlaneGeometry(size, size);
+    groundMap.repeat.set(size * GROUND_REPEAT, size * GROUND_REPEAT);
 
-    const list = blocks(pieces);
     const barrierGeometry = new BoxGeometry(1, BARRIER.height, BARRIER.thickness);
     const barrierMaterial = new MeshStandardMaterial({ roughness: BARRIER.roughness });
-    const barriers = new InstancedMesh(barrierGeometry, barrierMaterial, list.length);
-    list.forEach((block, i) => {
+    const barriers = new InstancedMesh(barrierGeometry, barrierMaterial, road.blocks.length);
+    road.blocks.forEach((block, i) => {
       spot.position.set(block.x, BARRIER.height / 2, block.z);
       spot.rotation.set(0, block.yaw, 0);
       spot.scale.set(block.length, 1, 1);
@@ -143,20 +115,20 @@ function Track({ pieces }: { pieces: readonly Walked[] }) {
     barriers.castShadow = true;
     barriers.receiveShadow = true;
 
-    const centre = bounds(pieces).getCenter(new Vector3());
-    return { geometry, materials, ground, groundMap, groundGeometry, barriers, centre };
-  }, [gltfs, textures, pieces, gl]);
+    const centre = new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    return { materials, ground, groundMap, groundGeometry, barriers, centre };
+  }, [textures, road, gl]);
 
-  // Everything above is ours and goes with the component; the loaded textures and models give back
-  // their GPU memory too. They stay in useLoader's cache: the lobby fills it before every race, and
-  // React runs this cleanup once right after mounting in development — clearing the cache here made
-  // the next render fetch every model again and left the race blank for two seconds at the start.
+  // Everything above is ours and goes with the component; the loaded textures give back their GPU
+  // memory too. The road's geometries are cached per track (`buildRoad`), so they are disposed
+  // here but rebuilt-free: three re-uploads a disposed geometry the next time it is drawn. The
+  // textures stay in useLoader's cache: the lobby fills it before every race, and React runs this
+  // cleanup once right after mounting in development, so clearing the cache here would make the
+  // next render fetch everything again and leave the race blank for two seconds at the start.
   useEffect(
     () => () => {
-      for (const layer of LAYERS) {
-        built.geometry[layer].dispose();
-        built.materials[layer].dispose();
-      }
+      for (const geometry of [road.asphalt, road.kerb, road.verge]) geometry.dispose();
+      for (const material of Object.values(built.materials)) material.dispose();
       built.ground.dispose();
       built.groundMap.dispose();
       built.groundGeometry.dispose();
@@ -164,26 +136,15 @@ function Track({ pieces }: { pieces: readonly Walked[] }) {
       (built.barriers.material as MeshStandardMaterial).dispose();
       built.barriers.dispose();
       for (const texture of textures) texture.dispose();
-      for (const gltf of gltfs) {
-        gltf.scene.traverse((object) => {
-          const mesh = object as { geometry?: { dispose(): void } };
-          mesh.geometry?.dispose();
-        });
-      }
     },
-    [built, textures, gltfs],
+    [built, road, textures],
   );
 
   return (
     <>
-      {LAYERS.map((layer) => (
-        <mesh
-          key={layer}
-          geometry={built.geometry[layer]}
-          material={built.materials[layer]}
-          receiveShadow
-        />
-      ))}
+      <mesh geometry={road.asphalt} material={built.materials.asphalt} receiveShadow />
+      <mesh geometry={road.kerb} material={built.materials.kerb} receiveShadow />
+      <mesh geometry={road.verge} material={built.materials.verge} receiveShadow />
       <mesh
         rotation-x={-Math.PI / 2}
         position={[built.centre.x, GROUND_Y, built.centre.z]}
@@ -192,22 +153,21 @@ function Track({ pieces }: { pieces: readonly Walked[] }) {
         receiveShadow
       />
       <primitive object={built.barriers} />
-      <Lights pieces={pieces} />
+      <Lights bounds={road.bounds} />
       <Overview centre={built.centre} />
     </>
   );
 }
 
 /** One sun whose shadow camera just covers the track. */
-function Lights({ pieces }: { pieces: readonly Walked[] }) {
+function Lights({ bounds }: { bounds: Road['bounds'] }) {
   const scene = useThree((state) => state.scene);
-  const box = useMemo(() => bounds(pieces), [pieces]);
   const light = useMemo(() => {
-    const centre = box.getCenter(new Vector3());
-    const size = box.getSize(new Vector3());
-    const radius = Math.hypot(size.x, size.z) / 2 + SUN.margin;
+    const centre = new Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
+    const radius =
+      Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + SUN.margin;
     return { centre, radius, position: centre.clone().add(new Vector3(...SUN.from)) };
-  }, [box]);
+  }, [bounds]);
 
   const ref = (sun: DirectionalLight | null) => {
     if (sun === null) return;
@@ -247,11 +207,8 @@ function Overview({ centre }: { centre: Vector3 }) {
 }
 
 export default function Ring({ track = 'ring' }: { track?: string }) {
-  const pieces = useMemo(() => {
-    const data = TRACKS[track];
-    return data === undefined ? null : walk(data);
-  }, [track]);
-  if (pieces === null) return null;
+  const id = (TRACK_IDS as readonly string[]).includes(track) ? (track as TrackId) : null;
+  if (id === null) return null;
   return (
     <Canvas
       shadows="percentage"
@@ -268,7 +225,7 @@ export default function Ring({ track = 'ring' }: { track?: string }) {
           backgroundBlurriness={0}
           environmentIntensity={ENVIRONMENT_INTENSITY}
         />
-        <Track pieces={pieces} />
+        <Track id={id} />
         <Racers />
         <RaceEffects />
       </Suspense>

@@ -1,27 +1,28 @@
 import { RACE, type RaceConfig } from './config';
-import { TILE, TURN } from './fixed';
-
-/** Directions: 0 east, 1 south, 2 west, 3 north (y down), as the light cycles. */
-export const DX = [1, 0, -1, 0];
-export const DY = [0, 1, 0, -1];
+import { atan2Fine, cos, cosFine, FINE, ONE, sin, sinFine, TILE, TURN } from './fixed';
 
 export type Piece =
-  | { kind: 'straight'; tiles: 1 | 2 }
-  | { kind: 'corner'; size: 1 | 2 | 3; turn: 'left' | 'right' };
+  | { kind: 'straight'; length: number }
+  | { kind: 'arc'; radius: number; angle: number; turn: 'left' | 'right' }
+  | { kind: 'close' };
 
 export interface TrackData {
   id: string;
   name: string;
-  /** The midpoint of the first piece's entry edge, in units. */
-  start: { x: number; y: number; dir: 0 | 1 | 2 | 3 };
+  /** A factor on the corridor of one tile: wall at ±width/2 tile. */
+  width: number;
+  /** Cars abreast on the grid. */
+  gridColumns: number;
+  /** Where the first piece is entered; heading in `TURN` steps, 0 east, clockwise as drawn. */
+  start: { x: number; y: number; heading: number };
   pieces: Piece[];
 }
 
 interface Base {
-  /** Where the piece is entered, and the direction it is entered in. */
+  /** Where the piece is entered and the heading it is entered in. */
   x: number;
   y: number;
-  dir: number;
+  heading: number;
   /** Distance round the centreline from the start line to this piece's entry. */
   start: number;
   length: number;
@@ -31,192 +32,317 @@ export interface BuiltStraight extends Base {
   kind: 'straight';
 }
 
-export interface BuiltCorner extends Base {
-  kind: 'corner';
+export interface BuiltArc extends Base {
+  kind: 'arc';
   right: boolean;
-  /** The centre of the quarter ring, and the centreline's radius round it. */
+  /** Heading steps swept. */
+  steps: number;
+  /** The centre, and the centreline's radius round it. */
   cx: number;
   cy: number;
   rc: number;
-  /** The direction from the entry point to the centre. */
-  side: number;
+  /** Fine heading of the direction from the centre to the entry point. */
+  phi0: number;
+  /** The exit pose, where the tangent extension past the end starts. */
+  ex: number;
+  ey: number;
+  eh: number;
 }
 
-export type Built = BuiltStraight | BuiltCorner;
+export type Built = BuiltStraight | BuiltArc;
 
 export interface Track {
   id: string;
   pieces: Built[];
-  /** Round the centreline, in units. */
   length: number;
-  /** Tile key to the piece that claims it. */
-  tiles: Map<number, number>;
-  /** The box of claimed tiles; the bump grid is indexed inside it. */
+  /** The box of tiles the corridor can be in; the bump grid is indexed inside it. */
   bounds: { x: number; y: number; width: number; height: number };
+  width: number;
+  /** Half the corridor between the walls, and where the kerb ends: both scale with the width. */
+  wall: number;
+  road: number;
+  gridColumns: number;
+  /** How far the closing straight ends from the start pose, sideways, in units. */
+  closeMiss: number;
+}
+
+/**
+ * The distance between neighbouring grid columns: the old 2 x gridLateral scaled by the
+ * corridor and shared out among the columns. One definition for the grid and for its check.
+ */
+export function gridPitch(config: RaceConfig, width: number, columns: number): number {
+  return (4 * config.gridLateral * width) / columns;
 }
 
 export class TrackError extends Error {
   override name = 'TrackError';
 }
 
-const LIMIT = 4096;
 const MIN_PIECES = 8;
-
-/** Tile coordinates are bounded by `LIMIT`, so a key needs no hash. */
-export function tileKey(tx: number, ty: number): number {
-  return (tx + LIMIT) * (2 * LIMIT + 1) + (ty + LIMIT);
-}
-
-/** Of a vector, the parts along direction `d` and to its right. */
-const along = (d: number, x: number, y: number) => x * (DX[d] ?? 0) + y * (DY[d] ?? 0);
-const across = (d: number, x: number, y: number) => along((d + 1) & 3, x, y);
+/** The tolerance of the closure: 0.01 tile. */
+export const CLOSE_TOLERANCE = TILE / 100;
 
 function fail(index: number, what: string): never {
   throw new TrackError(`piece ${index}: ${what}`);
-}
-
-export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
-  const { start, pieces: chain } = data;
-  if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) fail0('the start must be integers');
-  if (![0, 1, 2, 3].includes(start.dir)) fail0('the start direction must be 0, 1, 2 or 3');
-  // The pose is an edge midpoint: a multiple of a tile across the way it faces' axis of travel,
-  // half a tile on the other, so every tile the pieces claim is a whole one.
-  const lengthwise = start.dir % 2 === 0 ? start.x : start.y;
-  const sideways = start.dir % 2 === 0 ? start.y : start.x;
-  if (lengthwise % TILE !== 0 || mod(sideways, TILE) !== TILE / 2) {
-    fail0('the start must be the midpoint of a tile edge');
-  }
-  if (Math.abs(start.x) > LIMIT * TILE || Math.abs(start.y) > LIMIT * TILE) {
-    fail0(`the start lies outside ±${LIMIT} tiles`);
-  }
-  if (chain.length < MIN_PIECES) fail0(`a track needs at least ${MIN_PIECES} pieces`);
-
-  chain.forEach((piece, index) => {
-    if (piece.kind === 'straight') {
-      if (piece.tiles !== 1 && piece.tiles !== 2) fail(index, 'a straight is 1 or 2 tiles long');
-    } else if (piece.kind === 'corner') {
-      if (![1, 2, 3].includes(piece.size)) fail(index, 'a corner is of size 1, 2 or 3');
-      if (piece.turn !== 'left' && piece.turn !== 'right')
-        fail(index, 'a corner turns left or right');
-    } else {
-      fail(index, 'a piece is a straight or a corner');
-    }
-  });
-  for (const index of [chain.length - 2, chain.length - 1]) {
-    if (chain[index]?.kind !== 'straight') {
-      fail(index, 'one of the last two pieces must be a straight: the grid stands on them');
-    }
-  }
-
-  const pieces: Built[] = [];
-  const tiles = new Map<number, number>();
-  const claim = (x: number, y: number, index: number) => {
-    const tx = Math.floor(x / TILE);
-    const ty = Math.floor(y / TILE);
-    const key = tileKey(tx, ty);
-    const owner = tiles.get(key);
-    if (owner !== undefined) {
-      fail(index, `claims tile (${tx}, ${ty}) already claimed by piece ${owner}`);
-    }
-    tiles.set(key, index);
-  };
-
-  let { x, y } = start;
-  let dir: number = start.dir;
-  let distance = 0;
-  chain.forEach((piece, index) => {
-    const dx = DX[dir] ?? 0;
-    const dy = DY[dir] ?? 0;
-    if (piece.kind === 'straight') {
-      for (let k = 0; k < piece.tiles; k += 1) {
-        claim(x + dx * (k * TILE + TILE / 2), y + dy * (k * TILE + TILE / 2), index);
-      }
-      const length = piece.tiles * TILE;
-      pieces.push({ kind: 'straight', x, y, dir, start: distance, length });
-      x += dx * length;
-      y += dy * length;
-      distance += length;
-    } else {
-      const right = piece.turn === 'right';
-      const side = right ? (dir + 1) & 3 : (dir + 3) & 3;
-      const rc = piece.size * TILE - TILE / 2;
-      const cx = x + (DX[side] ?? 0) * rc;
-      const cy = y + (DY[side] ?? 0) * rc;
-      // The block of s × s tiles between the centre, the entry side and the way of travel.
-      const back = (side + 2) & 3;
-      for (let a = 0; a < piece.size; a += 1) {
-        for (let b = 0; b < piece.size; b += 1) {
-          const ua = a * TILE + TILE / 2;
-          const ub = b * TILE + TILE / 2;
-          claim(cx + (DX[back] ?? 0) * ua + dx * ub, cy + (DY[back] ?? 0) * ua + dy * ub, index);
-        }
-      }
-      const length = Math.round((Math.PI / 2) * rc);
-      pieces.push({ kind: 'corner', x, y, dir, start: distance, length, right, cx, cy, rc, side });
-      x = cx + dx * rc;
-      y = cy + dy * rc;
-      dir = right ? (dir + 1) & 3 : (dir + 3) & 3;
-      distance += length;
-    }
-    if (Math.abs(x) > LIMIT * TILE || Math.abs(y) > LIMIT * TILE) {
-      fail(index, `leaves the ±${LIMIT} tiles the track may occupy`);
-    }
-  });
-
-  const last = chain.length - 1;
-  if (x !== start.x || y !== start.y || dir !== start.dir) {
-    fail(last, `leaves at (${x}, ${y}) facing ${dir} and does not close on the start`);
-  }
-
-  // The grid stands in rows of two on the straights before the line; a row on a corner would
-  // start a car off the road. The last row's cars also reach back by one car's length.
-  let run = 0;
-  for (let i = pieces.length - 1; i >= 0 && pieces[i]?.kind === 'straight'; i -= 1) {
-    run += pieces[i]?.length ?? 0;
-  }
-  const need =
-    config.gridFront +
-    (Math.ceil(config.maxCars / 2) - 1) * config.gridRow +
-    config.reach +
-    config.radius;
-  if (need > run) {
-    fail(
-      last,
-      `the grid for ${config.maxCars} cars needs ${need} units of straight before the line, there are ${run}`,
-    );
-  }
-
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  for (const key of tiles.keys()) {
-    const tx = Math.floor(key / (2 * LIMIT + 1)) - LIMIT;
-    const ty = (key % (2 * LIMIT + 1)) - LIMIT;
-    minX = Math.min(minX, tx);
-    maxX = Math.max(maxX, tx);
-    minY = Math.min(minY, ty);
-    maxY = Math.max(maxY, ty);
-  }
-  const bounds = { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
-  return { id: data.id, pieces, length: distance, tiles, bounds };
 }
 
 function fail0(what: string): never {
   throw new TrackError(what);
 }
 
-function mod(a: number, n: number): number {
-  return ((a % n) + n) % n;
+/** The place of (x, y) on the straight line through (ox, oy) heading `h`: along it, and to its right. */
+function onLine(h: number, ox: number, oy: number, x: number, y: number) {
+  const ex = x - ox;
+  const ey = y - oy;
+  return {
+    along: Math.round((ex * cos(h) + ey * sin(h)) / ONE),
+    lateral: Math.round((-ex * sin(h) + ey * cos(h)) / ONE),
+  };
+}
+
+const wrapFine = (a: number) => {
+  const whole = TURN * FINE;
+  return ((a % whole) + whole) % whole;
+};
+
+export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
+  const { start, pieces: chain, width } = data;
+  if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) fail0('the start must be integers');
+  if (!Number.isInteger(start.heading) || start.heading < 0 || start.heading >= TURN) {
+    fail0('the start heading must be an integer of 0..4095');
+  }
+  if (!(width > 0)) fail0('the width must be positive');
+  if (chain.length < MIN_PIECES) fail0(`a track needs at least ${MIN_PIECES} pieces`);
+  if (chain[chain.length - 1]?.kind !== 'close')
+    fail(chain.length - 1, 'the last piece is `close`');
+
+  const wall = Math.round((TILE / 2) * width);
+  const road = Math.round(config.road * width);
+
+  let turned = 0;
+  chain.forEach((piece, index) => {
+    if (piece.kind === 'straight') {
+      if (!(piece.length > 0)) fail(index, 'a straight has a positive length');
+      if (Math.round(piece.length * TILE) < 1) fail(index, 'a straight shorter than one unit');
+    } else if (piece.kind === 'arc') {
+      if (piece.turn !== 'left' && piece.turn !== 'right')
+        fail(index, 'an arc turns left or right');
+      if (!(piece.angle > 0 && piece.angle < 360)) fail(index, 'an arc sweeps 0 to 360 degrees');
+      // The inner wall must not turn inside out. The prototype asks only for the centre to be
+      // on the corridor's side of it; the plan wanted a 0.2 tile margin, see monza tests.
+      if (piece.radius * TILE < wall) fail(index, 'an arc is tighter than half the corridor');
+      turned += piece.turn === 'right' ? piece.angle : -piece.angle;
+    } else if (piece.kind === 'close' && index !== chain.length - 1) {
+      fail(index, '`close` is the last piece');
+    }
+  });
+  if (Math.abs(turned) !== 360) fail0(`the turns sum to ${turned} degrees, not one turn`);
+
+  const pieces: Built[] = [];
+  let { x, y } = start;
+  let distance = 0;
+  let cum = 0;
+  let closeMiss = 0;
+  chain.forEach((piece, index) => {
+    // The heading comes from the cumulative angle, rounded once, so no rounding builds up and
+    // the turns sum to exactly one turn of steps.
+    const heading = (start.heading + Math.round((cum * TURN) / 360)) & (TURN - 1);
+    if (piece.kind === 'arc') {
+      const right = piece.turn === 'right';
+      const next = cum + (right ? piece.angle : -piece.angle);
+      const steps = Math.abs(Math.round((next * TURN) / 360) - Math.round((cum * TURN) / 360));
+      // Judged on the steps it really gets, which rounding of the running angle decides.
+      if (steps < 1) fail(index, 'an arc sweeps less than one heading step');
+      const rc = Math.round(piece.radius * TILE);
+      const length = Math.round((rc * steps * 2 * Math.PI) / TURN);
+      // The centre is to the right of travel for a right turn, 1/4 turn from the heading.
+      const toward = heading + (right ? TURN / 4 : -TURN / 4);
+      const cx = x + Math.round((cos(toward) * rc) / ONE);
+      const cy = y + Math.round((sin(toward) * rc) / ONE);
+      const phi0 = (toward + TURN / 2) * FINE;
+      const swept = (right ? steps : -steps) * FINE;
+      const exit = {
+        ex: Math.round(cx + (cosFine(wrapFine(phi0 + swept)) * rc) / ONE),
+        ey: Math.round(cy + (sinFine(wrapFine(phi0 + swept)) * rc) / ONE),
+        eh: (heading + (right ? steps : -steps)) & (TURN - 1),
+      };
+      pieces.push({
+        kind: 'arc',
+        x,
+        y,
+        heading,
+        start: distance,
+        length,
+        right,
+        steps,
+        cx,
+        cy,
+        rc,
+        phi0: wrapFine(phi0),
+        ...exit,
+      });
+      x = exit.ex;
+      y = exit.ey;
+      distance += length;
+      cum = next;
+    } else if (piece.kind === 'straight') {
+      const length = Math.round(piece.length * TILE);
+      pieces.push({ kind: 'straight', x, y, heading, start: distance, length });
+      x += Math.round((cos(heading) * length) / ONE);
+      y += Math.round((sin(heading) * length) / ONE);
+      distance += length;
+    } else {
+      // `close`: whatever lies between here and the start, along the heading; what lies beside
+      // it is the miss, which the track must not have.
+      const gap = onLine(heading, x, y, start.x, start.y);
+      if (heading !== start.heading) fail(index, 'does not leave in the start heading');
+      if (Math.abs(gap.lateral) > CLOSE_TOLERANCE) {
+        fail(index, `does not close on the start: it misses by ${gap.lateral} units sideways`);
+      }
+      if (gap.along <= 0) fail(index, `closes behind its own start by ${gap.along} units`);
+      pieces.push({ kind: 'straight', x, y, heading, start: distance, length: gap.along });
+      distance += gap.along;
+      closeMiss = gap.lateral;
+    }
+  });
+
+  // The grid stands in rows on the straights before the line (the closing one and any before
+  // it); a row on an arc would start a car off the road. The last row's cars reach back too.
+  let run = 0;
+  for (let i = pieces.length - 1; i >= 0 && pieces[i]?.kind === 'straight'; i -= 1) {
+    run += pieces[i]?.length ?? 0;
+  }
+  if (!Number.isInteger(data.gridColumns) || data.gridColumns < 1) {
+    fail0('the grid has a whole number of columns, at least one');
+  }
+  const pitch = gridPitch(config, width, data.gridColumns);
+  if (data.gridColumns > 1 && pitch < 2 * config.radius) {
+    fail0(`${data.gridColumns} grid columns are closer than a car is wide`);
+  }
+  if (((data.gridColumns - 1) / 2) * pitch + config.radius > road) {
+    fail0(`${data.gridColumns} grid columns do not fit inside the road`);
+  }
+  const rows = Math.ceil(config.maxCars / data.gridColumns);
+  const need = config.gridFront + (rows - 1) * config.gridRow + config.reach + config.radius;
+  if (need > run) {
+    fail(
+      chain.length - 1,
+      `the grid for ${config.maxCars} cars in ${data.gridColumns} columns needs ${need} units of straight before the line, there are ${run}`,
+    );
+  }
+
+  const track: Track = {
+    id: data.id,
+    pieces,
+    length: distance,
+    bounds: { x: 0, y: 0, width: 1, height: 1 },
+    width,
+    wall,
+    road,
+    gridColumns: data.gridColumns,
+    closeMiss,
+  };
+  track.bounds = boundsOf(track);
+  checkClearance(track);
+  return track;
+}
+
+/** Two stretches nearer than this along the lap are neighbours, not a corridor folded on itself. */
+const NEIGHBOUR = 3 * TILE;
+
+/**
+ * Refuses a track whose corridor comes within a tenth of a tile of itself. The centreline is
+ * sampled every half tile into a grid whose cell is the clearance, so every sample that can
+ * be too close lies in its own cell or the eight round it: the work is linear in the length
+ * of the track, not quadratic in its samples. The cell array covers the bounding box, so the
+ * cost also follows its area, not the length alone; that is one build per track, negligible.
+ * It runs once per build, not per tick.
+ */
+function checkClearance(track: Track): void {
+  const clear = 2 * track.wall + TILE / 10;
+  const clear2 = clear * clear;
+  const { bounds } = track;
+  const w = Math.floor((bounds.width * TILE) / clear) + 1;
+  const h = Math.floor((bounds.height * TILE) / clear) + 1;
+  const head = new Int32Array(w * h).fill(-1);
+  const next: number[] = [];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const along: number[] = [];
+  const owner: number[] = [];
+  const cellOf = (v: number, origin: number, limit: number) =>
+    Math.min(limit - 1, Math.max(0, Math.floor((v - origin * TILE) / clear)));
+  track.pieces.forEach((piece, index) => {
+    const n = Math.max(1, Math.ceil(piece.length / (TILE / 2)));
+    for (let k = 0; k < n; k += 1) {
+      const d = Math.round((piece.length * k) / n);
+      const p = point(track, index, d, 0);
+      const cell = cellOf(p.y, bounds.y, h) * w + cellOf(p.x, bounds.x, w);
+      next.push(head[cell] as number);
+      head[cell] = xs.length;
+      xs.push(p.x);
+      ys.push(p.y);
+      along.push(piece.start + d);
+      owner.push(index);
+    }
+  });
+  for (let i = 0; i < xs.length; i += 1) {
+    const cx = cellOf(xs[i] as number, bounds.x, w);
+    const cy = cellOf(ys[i] as number, bounds.y, h);
+    for (let gy = Math.max(0, cy - 1); gy <= Math.min(h - 1, cy + 1); gy += 1) {
+      for (let gx = Math.max(0, cx - 1); gx <= Math.min(w - 1, cx + 1); gx += 1) {
+        for (let j = head[gy * w + gx] as number; j >= 0; j = next[j] as number) {
+          if (j >= i) continue;
+          // Along the lap the shorter way round: the start line is no gap between the two ends.
+          const gap = Math.abs((along[i] as number) - (along[j] as number));
+          if (Math.min(gap, track.length - gap) <= NEIGHBOUR) continue;
+          const dx = (xs[i] as number) - (xs[j] as number);
+          const dy = (ys[i] as number) - (ys[j] as number);
+          if (dx * dx + dy * dy < clear2) {
+            const a = Math.min(owner[i] as number, owner[j] as number);
+            const b = Math.max(owner[i] as number, owner[j] as number);
+            fail0(`piece ${a} and piece ${b} run too close: the corridors would overlap`);
+          }
+        }
+      }
+    }
+  }
+}
+
+/** The tiles the corridor can reach: the centreline sampled every half tile, plus the wall and a tile. */
+function boundsOf(track: Track): Track['bounds'] {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  track.pieces.forEach((piece, index) => {
+    const n = Math.max(1, Math.ceil(piece.length / (TILE / 2)));
+    for (let k = 0; k <= n; k += 1) {
+      const p = point(track, index, Math.round((piece.length * k) / n), 0);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+  });
+  const m = track.wall + TILE;
+  const x = Math.floor((minX - m) / TILE);
+  const y = Math.floor((minY - m) / TILE);
+  return {
+    x,
+    y,
+    width: Math.floor((maxX + m) / TILE) - x + 1,
+    height: Math.floor((maxY + m) / TILE) - y + 1,
+  };
 }
 
 /**
  * A point's place in a piece: distance along the centreline and across it, positive to the
- * right of travel. A straight is linear. A corner measures the angle round its centre by the
- * "diamond angle" — the share of the vector that points at the exit rather than the entry —
- * which needs no trigonometry and is monotonic over the quarter. Before the entry and past the
- * exit it carries on as a straight line instead, lateral included: the diamond angle turns back out there, and a
- * car that left through the exit would have its `along` shrink and never reach the next piece.
+ * right of travel. A straight is linear. An arc measures the angle round its centre with
+ * `atan2Fine` and the lateral from the radius. Before the entry and past the exit it carries on
+ * as a straight line along the tangent there, lateral included, so that `walk` finds the
+ * neighbour by the sign of `along`. The part of the plane behind the centre is split halfway
+ * between the exit and the entry.
  */
 export function project(
   track: Track,
@@ -226,33 +352,28 @@ export function project(
 ): { along: number; lateral: number } {
   const p = track.pieces[piece];
   if (!p) throw new RangeError(`no piece ${piece}`);
-  const ex = x - p.x;
-  const ey = y - p.y;
-  if (p.kind === 'straight') return { along: along(p.dir, ex, ey), lateral: across(p.dir, ex, ey) };
+  if (p.kind === 'straight') return onLine(p.heading, p.x, p.y, x, y);
 
   const vx = x - p.cx;
   const vy = y - p.cy;
   const radius = Math.round(Math.sqrt(vx * vx + vy * vy));
   const lateral = p.right ? p.rc - radius : radius - p.rc;
-  const before = along(p.dir, ex, ey);
-  const forward = along(p.dir, vx, vy);
-  if (before < 0 && forward < 0) return { along: before, lateral: across(p.dir, ex, ey) };
-
-  const exitDir = p.right ? (p.dir + 1) & 3 : (p.dir + 3) & 3;
-  const fx = x - (p.cx + (DX[p.dir] ?? 0) * p.rc);
-  const fy = y - (p.cy + (DY[p.dir] ?? 0) * p.rc);
-  const past = along(exitDir, fx, fy);
-  if (past > 0) return { along: p.length + past, lateral: across(exitDir, fx, fy) };
-
-  const back = (p.side + 2) & 3;
-  const a = Math.max(0, along(back, vx, vy));
-  const b = Math.max(0, along(p.dir, vx, vy));
-  return { along: a + b === 0 ? 0 : Math.round((b * p.length) / (a + b)), lateral };
+  const theta = atan2Fine(vx, vy);
+  const swept = wrapFine(p.right ? theta - p.phi0 : p.phi0 - theta);
+  const total = p.steps * FINE;
+  if (swept <= total) {
+    return { along: Math.round((swept * p.length) / total), lateral };
+  }
+  if (swept < (TURN * FINE + total) / 2) {
+    const past = onLine(p.eh, p.ex, p.ey, x, y);
+    return { along: p.length + past.along, lateral: past.lateral };
+  }
+  return onLine(p.heading, p.x, p.y, x, y);
 }
 
 /**
  * The inverse of `project` inside a piece, with the heading of the centreline there. Outside
- * `[0, length]` a corner is held at its ends.
+ * `[0, length]` it extends along the tangent at the nearer end.
  */
 export function point(
   track: Track,
@@ -262,29 +383,23 @@ export function point(
 ): { x: number; y: number; heading: number } {
   const p = track.pieces[piece];
   if (!p) throw new RangeError(`no piece ${piece}`);
-  const quarter = p.dir * (TURN / 4);
-  if (p.kind === 'straight') {
-    return {
-      x: p.x + (DX[p.dir] ?? 0) * distance + (DX[(p.dir + 1) & 3] ?? 0) * lateral,
-      y: p.y + (DY[p.dir] ?? 0) * distance + (DY[(p.dir + 1) & 3] ?? 0) * lateral,
-      heading: quarter,
-    };
-  }
-  const own = Math.max(0, Math.min(p.length, distance));
-  const back = (p.side + 2) & 3;
-  // The direction from the centre, undone from the diamond angle and normalised.
-  const ux = (DX[back] ?? 0) * (p.length - own) + (DX[p.dir] ?? 0) * own;
-  const uy = (DY[back] ?? 0) * (p.length - own) + (DY[p.dir] ?? 0) * own;
-  const norm = Math.sqrt(ux * ux + uy * uy);
+  const line = (ox: number, oy: number, h: number, d: number) => ({
+    x: Math.round(ox + (cos(h) * d - sin(h) * lateral) / ONE),
+    y: Math.round(oy + (sin(h) * d + cos(h) * lateral) / ONE),
+    heading: h,
+  });
+  if (p.kind === 'straight') return line(p.x, p.y, p.heading, distance);
+  if (distance < 0) return line(p.x, p.y, p.heading, distance);
+  if (distance > p.length) return line(p.ex, p.ey, p.eh, distance - p.length);
+  const turn = (p.steps * distance) / p.length;
+  const angle = wrapFine(p.phi0 + Math.round((p.right ? turn : -turn) * FINE));
   const radius = p.right ? p.rc - lateral : p.rc + lateral;
-  const turn = Math.round((own * (TURN / 4)) / p.length);
   return {
-    x: Math.round(p.cx + (ux * radius) / norm),
-    y: Math.round(p.cy + (uy * radius) / norm),
-    heading: (quarter + (p.right ? turn : -turn)) & (TURN - 1),
+    x: Math.round(p.cx + (cosFine(angle) * radius) / ONE),
+    y: Math.round(p.cy + (sinFine(angle) * radius) / ONE),
+    heading: (p.heading + Math.round(p.right ? turn : -turn)) & (TURN - 1),
   };
 }
-
 /** Portals stepped at most per call: a car moves far less than a piece in a tick. */
 const MAX_STEPS = 4;
 

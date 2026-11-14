@@ -213,7 +213,7 @@ export function Choice<T extends string | number>({
   onChoose,
   testId,
 }: {
-  options: { value: T; label: string }[];
+  options: { value: T; label: ReactNode }[];
   value: T;
   onChoose: (value: T) => void;
   /** Each button is `${testId}-${value}`. */

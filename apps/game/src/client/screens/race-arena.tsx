@@ -4,6 +4,8 @@ import { secondsLeft, useServerClock } from '../clock';
 import { MuteButton } from '../cycles/hud';
 import { FinishedBanner, RaceBar, TopFive } from '../race/hud';
 import { createRaceKeys, SOURCE_BITS } from '../race/keys';
+import { shownTrack } from '../race/shown-track';
+import { useRace } from '../race/store';
 import { SceneBoundary } from '../scene-boundary';
 import { useClient } from '../store';
 import { strings } from '../strings';
@@ -90,7 +92,12 @@ export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
   // are new objects on every message.
   const running = useClient((state) => state.snapshot?.phase === 'running');
   const goAt = useClient((state) => state.snapshot?.round?.goAt ?? null);
+  const setting = useClient((state) =>
+    state.snapshot?.mode === 'race' ? state.snapshot.data.track : undefined,
+  );
   const counting = useClient((state) => state.snapshot?.phase === 'countdown');
+  // A string, so the arena does not follow every delta of the model.
+  const track = useRace((state) => shownTrack(state.model, setting));
 
   // The set outlives the effects below, so a key already down when the race goes live is counted.
   const keys = useRef(createRaceKeys());
@@ -169,10 +176,14 @@ export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
       }}
     >
       <RaceBar />
-      <div data-testid="scene" style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+      <div
+        data-testid="scene"
+        data-track={track}
+        style={{ position: 'relative', flex: 1, minHeight: 0 }}
+      >
         <SceneBoundary>
           <Suspense fallback={null}>
-            <Ring />
+            <Ring track={track} />
           </Suspense>
         </SceneBoundary>
         <TopFive />

@@ -9,7 +9,7 @@ import {
   startRound,
   step,
 } from '.';
-import { type CyclesConfig, type CyclesSettings, cyclesConfigFor } from './config';
+import { type CyclesConfig, cyclesConfigFor, type RoomSettings } from './config';
 import type { CyclesInput, CyclesState } from './state';
 import type { TickChanges } from './step';
 import { emptyTrail } from './trail';
@@ -18,7 +18,7 @@ import { emptyTrail } from './trail';
  * Back to a lobby: the players and their slots stay, everything the round built goes. The
  * field is zeroed rather than dropped so its side still matches the cells the slots refer to.
  */
-function clear(state: CyclesState, settings: CyclesSettings): CyclesState {
+function clear(state: CyclesState, settings: RoomSettings): CyclesState {
   const config: CyclesConfig = cyclesConfigFor(settings);
   return {
     ...state,

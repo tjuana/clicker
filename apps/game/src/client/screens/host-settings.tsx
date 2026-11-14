@@ -1,9 +1,18 @@
-import { SPEEDS, WALL_MODES } from '@clicker/game';
+import {
+  buildTrack,
+  SPEEDS,
+  TILE,
+  TRACK_IDS,
+  TRACKS,
+  type TrackId,
+  WALL_MODES,
+} from '@clicker/game';
 import type { SnapshotMessage } from '@clicker/protocol';
 import type { ReactNode } from 'react';
 import { strings } from '../strings';
 import { theme } from '../theme';
 import { Button, Choice } from '../ui';
+import { TrackOutline } from './track-picture';
 
 type Mode = SnapshotMessage['mode'];
 type Speed = (typeof SPEEDS)[number];
@@ -14,6 +23,7 @@ export interface RoomSettings {
   setMode: (mode: Mode) => void;
   setSpeed: (speed: Speed) => void;
   setWalls: (walls: Walls) => void;
+  setTrack: (track: TrackId) => void;
   addBot: () => void;
   removeBot: () => void;
 }
@@ -28,6 +38,26 @@ const SPEED_OPTIONS = SPEEDS.map((value) => ({
 }));
 
 const WALL_OPTIONS = WALL_MODES.map((value) => ({ value, label: strings.walls[value] }));
+
+const TRACK_OPTIONS = TRACK_IDS.map((value) => {
+  const data = TRACKS[value];
+  const lap = data === undefined ? 0 : buildTrack(data).length / TILE;
+  return {
+    value,
+    label: (
+      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        <TrackOutline id={value} color="currentColor" />
+        <span>
+          {data?.name}
+          {data !== undefined && data.width !== 1 ? ` ${data.width}\u00d7` : ''}
+        </span>
+        <span style={{ opacity: 0.75, fontSize: 13, fontWeight: 400 }}>
+          {lap.toFixed(1)} {strings.tiles}
+        </span>
+      </span>
+    ),
+  };
+});
 
 /** The label above a group of controls, in the same muted voice as the player list's. */
 function Setting({
@@ -63,6 +93,7 @@ export function HostSettings({
   const mode: Mode = snapshot?.mode ?? 'clicker';
   const speed = snapshot?.mode === 'cycles' ? snapshot.data.speed : null;
   const walls = snapshot?.mode === 'cycles' ? snapshot.data.walls : null;
+  const track = snapshot?.mode === 'race' ? snapshot.data.track : null;
   const bots = snapshot?.players.filter((player) => player.bot).length ?? 0;
 
   const botsRow = (
@@ -110,7 +141,17 @@ export function HostSettings({
           {botsRow}
         </>
       ) : mode === 'race' ? (
-        botsRow
+        <>
+          <Setting label={strings.trackLabel}>
+            <Choice
+              testId="track"
+              options={TRACK_OPTIONS}
+              value={track as TrackId}
+              onChoose={settings.setTrack}
+            />
+          </Setting>
+          {botsRow}
+        </>
       ) : null}
     </>
   );

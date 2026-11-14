@@ -1,4 +1,4 @@
-import { ONE, TILE } from './fixed';
+import { ONE } from './fixed';
 
 /**
  * Everything the car physics and the bumps are tuned by. Distances are in units, speeds in units
@@ -61,10 +61,8 @@ export interface RaceConfig {
   turnSpeed: number;
   /** Percent of the steering lost at top speed, so a fast car cannot take a hairpin. */
   understeer: number;
-  /** Distance from the centreline where the kerb ends and the grass begins. */
+  /** Where the kerb ends and the grass begins, for a corridor of width 1; a track scales it by its width. */
   road: number;
-  /** Half the width of the corridor between the walls. */
-  wall: number;
   /** Radius of the car's capsule, swept along its axis: 0.065 tile. */
   radius: number;
   /** How far ahead of and behind the centre the capsule's axis reaches: 0.085 tile. */
@@ -119,7 +117,6 @@ export const RACE: RaceConfig = {
   turnSpeed: 68,
   understeer: 35,
   road: 1712,
-  wall: TILE / 2,
   radius: 266,
   reach: 348,
   aim: Math.round(0.3 * ONE),

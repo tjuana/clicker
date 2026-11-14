@@ -48,7 +48,7 @@ describe('the grid', () => {
     const { cars } = field(20);
     for (const car of cars) {
       const place = project(track, car.piece, car.x, car.y);
-      expect(Math.abs(place.lateral)).toBeLessThan(RACE.wall - RACE.radius);
+      expect(Math.abs(place.lateral)).toBeLessThan(track.wall - RACE.radius);
       const tangent = point(track, car.piece, place.along, 0).heading;
       expect(cos(car.heading - tangent)).toBeGreaterThan(ONE * 0.99);
       expect(car.lap).toBe(0);

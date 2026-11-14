@@ -1,4 +1,4 @@
-import { BRAKE, GAS, LEFT, MODE_IDS, RIGHT, SPEEDS, WALL_MODES } from '@clicker/game';
+import { BRAKE, GAS, LEFT, MODE_IDS, RIGHT, SPEEDS, TRACK_IDS, WALL_MODES } from '@clicker/game';
 import * as v from 'valibot';
 import { ID_PATTERN } from './ids';
 
@@ -11,9 +11,10 @@ export const MAX_NAME_LENGTH = 20;
  * `bad_version` and reloads instead of silently dropping every snapshot. 3: the light-cycle
  * snapshot's `data` gained a required `walls`, which a strict version-2 client rejects. 4: the
  * ring race. `full` and `delta` became variants on a required `mode`, which a version-3 client
- * does not know to read and a version-4 client would not find in its frames.
+ * does not know to read and a version-4 client would not find in its frames. 5: the race's lobby data gained a required
+ * `track`, which a strict version-4 client rejects.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 const encoder = new TextEncoder();
 
@@ -77,6 +78,12 @@ export const setSpeedSchema = v.strictObject({
   type: v.literal('setSpeed'),
   speed: v.picklist(SPEEDS),
 });
+/** The race's track; an id the rules do not list never reaches them. */
+export const setTrackSchema = v.strictObject({
+  v: versionSchema,
+  type: v.literal('setTrack'),
+  track: v.picklist(TRACK_IDS),
+});
 /** How the light cycles lay their walls; a value outside the list never reaches the rules. */
 export const setWallsSchema = v.strictObject({
   v: versionSchema,
@@ -94,6 +101,7 @@ export const clientMessageSchema = v.variant('type', [
   inputSchema,
   setModeSchema,
   setSpeedSchema,
+  setTrackSchema,
   setWallsSchema,
   addBotSchema,
   removeBotSchema,
