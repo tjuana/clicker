@@ -46,12 +46,12 @@ const TRACK_OPTIONS = TRACK_IDS.map((value) => {
     value,
     label: (
       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-        <TrackOutline id={value} color={theme.goldBright} />
+        <TrackOutline id={value} color="currentColor" />
         <span>
           {data?.name}
           {data !== undefined && data.width !== 1 ? ` ${data.width}\u00d7` : ''}
         </span>
-        <span style={{ color: theme.muted, fontSize: 13, fontWeight: 400 }}>
+        <span style={{ opacity: 0.75, fontSize: 13, fontWeight: 400 }}>
           {lap.toFixed(1)} {strings.tiles}
         </span>
       </span>

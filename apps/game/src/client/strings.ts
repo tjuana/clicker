@@ -65,7 +65,7 @@ export const strings = {
     keys: 'W / S gas and brake, A / D steer. Arrow keys work too.',
     howTo: {
       title: 'How to play',
-      goal: 'Three laps round the ring. First across the line wins; the rest finish when the clock runs out.',
+      goal: 'Three laps round the track. First across the line wins; the rest finish when the clock runs out.',
       rows: [
         ['W / S  or  \u2191 / \u2193', 'Gas and brake. Hold the brake at a standstill to reverse.'],
         ['A / D  or  \u2190 / \u2192', 'Steer. On a phone, use the buttons under the track.'],
@@ -75,7 +75,7 @@ export const strings = {
   },
   // The light cycles. Sentences are assembled from parts in the screens, so the word order is English.
   modeLabel: 'Game',
-  modes: { clicker: 'Clicker', cycles: 'Light cycles', race: 'Ring race' },
+  modes: { clicker: 'Clicker', cycles: 'Light cycles', race: 'Race' },
   // The frame cost line, behind P or ?meter=1: «Frame 16.7 ms (p95 17.1, 0 slow) · GPU n/a · CPU 0.4 ms (p95 0.9) · 17 calls · 67k tris · 1170×2208».
   frame: {
     frame: 'Frame',
