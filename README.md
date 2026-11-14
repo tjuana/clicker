@@ -23,10 +23,11 @@ crash puts you back in two seconds. Three-minute rounds, up to twenty riders wit
 kills. The host can put the walls on a key: then a bike lays its wall only while W or ↑ is held,
 from four seconds of energy that refill in eight, and every kill adds a second.
 
-**Ring race** — three laps of a track built from Kenney's racing tiles, with textured asphalt and
-grass under a real sky. W / ↑ gas, S / ↓ brake, A / D or the arrows steer; on a phone, four buttons.
-Cars bump each other, up to twenty racers with bots, ranked by laps and time. Everything runs on
-the server; the client draws.
+**Race** — three laps of a track the host picks in the lobby: the Temple of Speed, after Monza, at
+two widths for now, or the shorter Ring. Tracks are straights and arcs at any angle; the road is
+drawn from the rules' own geometry, with textured asphalt and grass under a real sky. W / ↑ gas,
+S / ↓ brake, A / D or the arrows steer; on a phone, four buttons. Cars bump each other, up to twenty
+racers with bots, ranked by laps and time. Everything runs on the server; the client draws.
 
 In any scene, **P** shows what a frame costs: frame time (with a count of the slow frames among the last 120), GPU and CPU milliseconds, draw calls,
 triangles and the canvas size. On a phone open the game with `?meter=1` (`?meter=0` hides it again).
@@ -104,10 +105,10 @@ pnpm --filter @clicker/app run deploy     # build and publish to Cloudflare
 
 | Part | State |
 |---|---|
-| Game rules (`packages/game`) | clicker, light cycles and the ring race, 440 tests |
-| Wire format (`packages/protocol`) | version 4, 123 tests |
-| Room server and client (`apps/game`) | 362 tests, including integration tests in the Workers runtime |
-| End to end | a clicker round, a light-cycle round against bots, walls on a key, a ring race, and the draw calls of a frame, desktop and phone |
+| Game rules (`packages/game`) | clicker, light cycles and the race, 503 tests |
+| Wire format (`packages/protocol`) | version 5, 130 tests |
+| Room server and client (`apps/game`) | 417 tests, including integration tests in the Workers runtime |
+| End to end | a clicker round, a light-cycle round against bots, walls on a key, a race, the track picker, and the draw calls of a frame, desktop and phone |
 | Deploy | every push to `main`, through Cloudflare Workers Builds |
 
 The designs are the [specs](docs/superpowers/specs/),
