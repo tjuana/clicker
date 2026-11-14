@@ -5,7 +5,7 @@ import { bump } from './bump';
 import { type Car, drive, onField } from './car';
 import type { RaceConfig } from './config';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
-import { point, project, type Track, walk } from './track';
+import { gridPitch, point, project, type Track, walk } from './track';
 
 /**
  * How far round the track a car is, in units: the laps it has completed, the pieces before its
@@ -66,10 +66,9 @@ export function gridSpot(
     along += track.pieces[piece]?.length ?? 0;
   }
   // Columns evenly spaced across the corridor, centred on the centreline; two columns on a
-  // one-wide track are the old +-gridLateral. The pitch is the old 2 x gridLateral scaled by
-  // the corridor and shared out among the columns.
+  // one-wide track are the old +-gridLateral.
   const columns = track.gridColumns;
-  const pitch = (4 * config.gridLateral * track.width) / columns;
+  const pitch = gridPitch(config, track.width, columns);
   const lateral = Math.round(((place % columns) - (columns - 1) / 2) * pitch);
   const where = point(track, piece, along, lateral);
   return { x: where.x, y: where.y, heading: where.heading, piece };

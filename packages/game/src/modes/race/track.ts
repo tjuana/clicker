@@ -66,6 +66,14 @@ export interface Track {
   closeMiss: number;
 }
 
+/**
+ * The distance between neighbouring grid columns: the old 2 x gridLateral scaled by the
+ * corridor and shared out among the columns. One definition for the grid and for its check.
+ */
+export function gridPitch(config: RaceConfig, width: number, columns: number): number {
+  return (4 * config.gridLateral * width) / columns;
+}
+
 export class TrackError extends Error {
   override name = 'TrackError';
 }
@@ -204,6 +212,16 @@ export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
   for (let i = pieces.length - 1; i >= 0 && pieces[i]?.kind === 'straight'; i -= 1) {
     run += pieces[i]?.length ?? 0;
   }
+  if (!Number.isInteger(data.gridColumns) || data.gridColumns < 1) {
+    fail0('the grid has a whole number of columns, at least one');
+  }
+  const pitch = gridPitch(config, width, data.gridColumns);
+  if (data.gridColumns > 1 && pitch < 2 * config.radius) {
+    fail0(`${data.gridColumns} grid columns are closer than a car is wide`);
+  }
+  if (((data.gridColumns - 1) / 2) * pitch + config.radius > road) {
+    fail0(`${data.gridColumns} grid columns do not fit inside the road`);
+  }
   const rows = Math.ceil(config.maxCars / data.gridColumns);
   const need = config.gridFront + (rows - 1) * config.gridRow + config.reach + config.radius;
   if (need > run) {
@@ -236,7 +254,9 @@ const NEIGHBOUR = 3 * TILE;
  * Refuses a track whose corridor comes within a tenth of a tile of itself. The centreline is
  * sampled every half tile into a grid whose cell is the clearance, so every sample that can
  * be too close lies in its own cell or the eight round it: the work is linear in the length
- * of the track, not quadratic in its samples. It runs once per build, not per tick.
+ * of the track, not quadratic in its samples. The cell array covers the bounding box, so the
+ * cost also follows its area, not the length alone; that is one build per track, negligible.
+ * It runs once per build, not per tick.
  */
 function checkClearance(track: Track): void {
   const clear = 2 * track.wall + TILE / 10;
