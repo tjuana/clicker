@@ -7,7 +7,7 @@ import { TRACKS } from '../src/modes/race/tracks';
 
 const track = buildTrack(TRACKS.ring as TrackData);
 const LAST = track.pieces.length - 1;
-const LIMIT = RACE.wall - RACE.radius;
+const LIMIT = track.wall - RACE.radius;
 
 /** A car standing on the road, facing along it. */
 function carAt(piece: number, along: number, lateral: number, over: Partial<Car> = {}): Car {
@@ -182,7 +182,7 @@ describe('walls', () => {
     for (let tick = 0; tick < 200; tick += 1) {
       drive(car, track, RACE);
       const place = walk(track, car.piece, car.x, car.y);
-      expect(Math.abs(place.lateral)).toBeLessThanOrEqual(RACE.wall);
+      expect(Math.abs(place.lateral)).toBeLessThanOrEqual(track.wall);
     }
   });
 });

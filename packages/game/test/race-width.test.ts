@@ -88,12 +88,12 @@ describe('the grass on a corridor twice as wide', () => {
   const start = room.cars[0];
   if (start === undefined) throw new Error('no car');
 
-  function flagsAt(lateral: number): number {
+  const flagsAt = (lateral: number): number => {
     // The same place along the same piece, moved sideways.
     const along = project(track, start.piece, start.x, start.y).along;
     const where = point(track, start.piece, along, lateral);
     return carFlags(room, { ...start, x: where.x, y: where.y });
-  }
+  };
 
   // Past the road of a one-wide corridor (a half of this one's), still on this one's asphalt.
   it.each([0.75, 0.9])('is not under a car at %s of the road', (share) => {
