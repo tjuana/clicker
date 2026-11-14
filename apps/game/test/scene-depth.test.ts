@@ -1,13 +1,7 @@
-import { TRACKS } from '@clicker/game';
-import type { Object3D } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { TRACK_IDS } from '@clicker/game';
 import { expect, it } from 'vitest';
-import corner2 from '../public/race/roadCornerLarge.glb?inline';
-import corner3 from '../public/race/roadCornerLarger.glb?inline';
-import corner1 from '../public/race/roadCornerSmall.glb?inline';
-import straight from '../public/race/roadStraight.glb?inline';
 import { CHASE, GROUND_Y, OVERVIEW } from '../src/client/scene/race-look';
-import { bake, bounds, type ModelName, placements, walk } from '../src/client/scene/ring-track';
+import { buildRoad } from '../src/client/scene/road';
 
 // The depth buffer the scene models: 24 bits. gl.DEPTH_BITS reports 24, but that is only the
 // format Chrome asked for; on the M2, ANGLE's Metal appears to store float32 (a probe showed
@@ -23,43 +17,33 @@ function depthStep(z: number): number {
   return (z * z * (far - near)) / (far * near * 2 ** DEPTH_BITS);
 }
 
-async function load(url: string): Promise<Object3D> {
-  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
-  return (await new GLTFLoader().parseAsync(bytes.buffer, '')).scene;
-}
+it.each(TRACK_IDS)(
+  'the ground sits below the verge of %s by twice the depth step at the farthest distance a camera sees',
+  (id) => {
+    const road = buildRoad(id);
 
-const models = {
-  straight: await load(straight),
-  corner1: await load(corner1),
-  corner2: await load(corner2),
-  corner3: await load(corner3),
-} satisfies Record<ModelName, Object3D>;
+    // The lowest verge vertex as the scene draws it: the gap to the ground is smallest there.
+    // Signed, so a ground above the verge fails too.
+    const position = road.verge.getAttribute('position');
+    let verge = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < position.count; i++) verge = Math.min(verge, position.getY(i));
 
-it("the ground sits below the tiles' grass by twice the depth step at the farthest tile a camera sees", () => {
-  const ring = TRACKS.ring;
-  if (!ring) throw new Error('no ring track');
-  const pieces = walk(ring);
-
-  // The lowest grass vertex of the baked ring, as the scene draws it (TILE_LIFT included): the
-  // gap to the ground is smallest there. Signed, so a ground above the grass fails too.
-  const position = bake(models, placements(pieces)).grass.getAttribute('position');
-  let grassY = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < position.count; i++) grassY = Math.min(grassY, position.getY(i));
-
-  // The overview's rectangle is the client's own bounds; it stands at its centre plus the offset.
-  const box = bounds(pieces);
-  const centre = box.getCenter(box.min.clone());
-  const [ox, oy, oz] = OVERVIEW.offset;
-  let overview = 0;
-  for (const x of [box.min.x, box.max.x]) {
-    for (const z of [box.min.z, box.max.z]) {
-      overview = Math.max(overview, Math.hypot(x - (centre.x + ox), oy, z - (centre.z + oz)));
+    // The overview's rectangle is the road's own bounds; it stands at its centre plus the offset.
+    const { minX, maxX, minZ, maxZ } = road.bounds;
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const [ox, oy, oz] = OVERVIEW.offset;
+    let overview = 0;
+    for (const x of [minX, maxX]) {
+      for (const z of [minZ, maxZ]) {
+        overview = Math.max(overview, Math.hypot(x - (cx + ox), oy, z - (cz + oz)));
+      }
     }
-  }
-  // Chase: can be anywhere over the track, up to `behind` outside it; bound by the diagonal.
-  const diagonal = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z);
-  const chase = Math.hypot(diagonal + CHASE.behind, CHASE.above);
-  const farthest = Math.max(overview, chase);
+    // Chase: can be anywhere over the track, up to `behind` outside it; bound by the diagonal.
+    const diagonal = Math.hypot(maxX - minX, maxZ - minZ);
+    const chase = Math.hypot(diagonal + CHASE.behind, CHASE.above);
+    const farthest = Math.max(overview, chase);
 
-  expect(grassY - GROUND_Y).toBeGreaterThanOrEqual(2 * depthStep(farthest));
-});
+    expect(verge - GROUND_Y).toBeGreaterThanOrEqual(2 * depthStep(farthest));
+  },
+);
