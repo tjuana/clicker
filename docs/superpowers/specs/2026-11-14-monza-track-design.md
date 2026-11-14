@@ -171,6 +171,38 @@ Following `prototype-before-planning`:
 - **End to end:** a track picked in the lobby is the track raced.
 - Every new test is first shown red against a planted defect.
 
+## 9a. What the prototype found (2026-11-14)
+
+Built in a scratch copy of `packages/game` by the `engine` agent, checked by the main session
+(447 tests green; the one failure is `source-text`, which needs a git checkout; types clean;
+purity green). Where it differs from the sections above, this wins:
+
+- **A fine angle.** `atan2` in whole steps left `point` and `project` 3 to 13 units apart on big
+  arcs. A binary search over the sine table with interpolation inside the step, in 1/64 steps,
+  and interpolated `sin`/`cos` in both functions bring the round trip within 3 units. Headings
+  come from the cumulative angle rounded once, so the turns sum to exactly one turn.
+- **The inner wall.** The Ring's radius-0.5 corners put the inner wall exactly on the centre, so
+  "radius exceeds half the width with a margin" (§2) would reject it. The validator requires
+  `radius ≥ half width`; a new track keeps a 0.2-tile margin in its own test.
+- **The closing straight** absorbs the distance but not the sideways miss, so the seam at the start
+  line can step by the tolerance. It is 41 units at 0.01 tile; the tuned layout misses by 7.
+- **Lanes:** `round(1 + 2 × width)`: 3 on the Ring, 4 at 1.5×, 5 at 2×, 696 × width apart.
+- **The layout:** Serraglio 5.20 tiles, back straight 2.95; 48.58 tiles round; the closing
+  straight 4.55 tiles holds a grid of 7 rows of 3 (2.8 tiles) or 5 of 4 (2.0); 17 × 21 tiles;
+  the nearest non-adjacent stretches are 2.68 tiles apart, 0.68 tile clear at 2×.
+- **Twenty bots, three laps, no bonuses:**
+
+  | | Ring | 1.5× | 2× |
+  |---|---|---|---|
+  | finishers | 20 | 20 | 20 |
+  | lap, median (min–max) | 20.5 s (19.1–21.9) | 33.2 s (31.2–35.3) | 33.7 s (30.8–36.6) |
+  | race | 67.5 s | 108 s | 112 s |
+  | car-ticks at a wall | 10 | 0 | 0 |
+  | stuck | none | none | none |
+
+  The Ring's behavioural tests passed unchanged on arcs. The 33-second lap is what plan 25's
+  earned speed brings to about 30.
+
 ## 10. Plans
 
 Two plans, each ending in a race the owner can drive:
