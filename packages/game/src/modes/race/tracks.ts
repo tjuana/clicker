@@ -75,6 +75,6 @@ export type TrackId = (typeof TRACK_IDS)[number];
 
 export const TRACKS: Record<string, TrackData> = {
   [RING.id]: RING,
-  monza15: monza('monza15', 'Monza 1.5', 1.5, 3),
-  monza20: monza('monza20', 'Monza 2', 2, 4),
+  monza15: monza('monza15', 'Temple of Speed', 1.5, 3),
+  monza20: monza('monza20', 'Temple of Speed', 2, 4),
 };
