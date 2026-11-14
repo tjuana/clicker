@@ -11,9 +11,10 @@ export const MAX_NAME_LENGTH = 20;
  * `bad_version` and reloads instead of silently dropping every snapshot. 3: the light-cycle
  * snapshot's `data` gained a required `walls`, which a strict version-2 client rejects. 4: the
  * ring race. `full` and `delta` became variants on a required `mode`, which a version-3 client
- * does not know to read and a version-4 client would not find in its frames.
+ * does not know to read and a version-4 client would not find in its frames. 5: the race's lobby data gained a required
+ * `track`, which a strict version-4 client rejects.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 const encoder = new TextEncoder();
 
