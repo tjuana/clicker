@@ -1,3 +1,4 @@
+import { TRACKS } from '@clicker/game';
 import type { SnapshotMessage } from '@clicker/protocol';
 import { useEffect } from 'react';
 import { hostKeyFor, hostLink, inviteLink } from '../room-link';
@@ -95,6 +96,7 @@ export function Lobby({
           {speed === null
             ? ''
             : ` \u00b7 ${strings.speeds[speed]} (${speed} ${strings.cellsPerSecond})`}
+          {snapshot?.mode === 'race' ? ` \u00b7 ${TRACKS[snapshot.data.track]?.name ?? ''}` : ''}
           {walls === 'button' ? ` \u00b7 ${strings.wallsSummary}` : ''}
         </p>
       )}

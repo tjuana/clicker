@@ -95,6 +95,8 @@ export const strings = {
   cellsPerSecond: 'cells/s',
   wallsLabel: 'Walls',
   walls: { always: 'Always', button: 'On a key' },
+  trackLabel: 'Track',
+  tiles: 'tiles',
   wallsSummary: 'walls on a key',
   botsLabel: 'Bots',
   addBot: '+ bot',

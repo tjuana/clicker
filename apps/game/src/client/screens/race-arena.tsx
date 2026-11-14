@@ -172,7 +172,11 @@ export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
       }}
     >
       <RaceBar />
-      <div data-testid="scene" style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+      <div
+        data-testid="scene"
+        data-track={track}
+        style={{ position: 'relative', flex: 1, minHeight: 0 }}
+      >
         <SceneBoundary>
           <Suspense fallback={null}>
             <Ring track={track} />
