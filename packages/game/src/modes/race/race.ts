@@ -58,17 +58,20 @@ export function gridSpot(
   const count = track.pieces.length;
   let piece = count - 1;
   let along =
-    (track.pieces[piece]?.length ?? 0) - config.gridFront - Math.floor(place / 2) * config.gridRow;
+    (track.pieces[piece]?.length ?? 0) -
+    config.gridFront -
+    Math.floor(place / track.gridColumns) * config.gridRow;
   while (along < 0) {
     piece = (piece + count - 1) % count;
     along += track.pieces[piece]?.length ?? 0;
   }
-  const where = point(
-    track,
-    piece,
-    along,
-    place % 2 === 0 ? -config.gridLateral : config.gridLateral,
-  );
+  // Columns evenly spaced across the corridor, centred on the centreline; two columns on a
+  // one-wide track are the old +-gridLateral. The pitch is the old 2 x gridLateral scaled by
+  // the corridor and shared out among the columns.
+  const columns = track.gridColumns;
+  const pitch = (4 * config.gridLateral * track.width) / columns;
+  const lateral = Math.round(((place % columns) - (columns - 1) / 2) * pitch);
+  const where = point(track, piece, along, lateral);
   return { x: where.x, y: where.y, heading: where.heading, piece };
 }
 

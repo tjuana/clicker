@@ -7,7 +7,7 @@ describe('what the rules hand to a client that draws the track', () => {
     expect(game.TURN).toBe(4096);
     const ring: game.TrackData | undefined = game.TRACKS.ring;
     const piece: game.Piece | undefined = ring?.pieces[0];
-    expect(piece).toEqual({ kind: 'corner', size: 3, turn: 'right' });
+    expect(piece).toEqual({ kind: 'arc', radius: 2.5, angle: 90, turn: 'right' });
     expect(ring?.pieces.length).toBeGreaterThan(8);
   });
 });

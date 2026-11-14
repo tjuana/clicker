@@ -44,3 +44,55 @@ export function sin(heading: number): number {
 export function cos(heading: number): number {
   return sin(heading + QUARTER);
 }
+
+/** Sub-step resolution of the fine angle: 1/64 of a heading step. */
+export const FINE = 64;
+
+/**
+ * The direction of the vector (x, y) as a heading in 1/`FINE` steps, 0 up to `TURN × FINE`.
+ * A binary search over the sine table: of the first quadrant's headings, the first whose
+ * cross product with the vector is not negative, then a linear interpolation inside the step.
+ * Products stay below 2^53 for any coordinate the tracks reach (about 1.6e7 × 16384).
+ */
+export function atan2Fine(x: number, y: number): number {
+  if (x === 0 && y === 0) return 0;
+  // Fold into the first quadrant, then unfold the answer.
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  const cross = (h: number) => ax * sin(h) - ay * cos(h);
+  let lo = 0;
+  let hi = QUARTER;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cross(mid) >= 0) hi = mid;
+    else lo = mid + 1;
+  }
+  let fine = lo * FINE;
+  if (lo > 0) {
+    const above = cross(lo);
+    const below = cross(lo - 1);
+    fine -= Math.round((above * FINE) / (above - below));
+  }
+  const whole = TURN * FINE;
+  let result: number;
+  if (x >= 0) result = y >= 0 ? fine : whole - fine;
+  else result = y >= 0 ? whole / 2 - fine : whole / 2 + fine;
+  return ((result % whole) + whole) % whole;
+}
+
+/** The heading, 0..`TURN` - 1, of the vector (x, y): the inverse of (cos, sin). */
+export function atan2(x: number, y: number): number {
+  return Math.round(atan2Fine(x, y) / FINE) & (TURN - 1);
+}
+
+/** Sine and cosine of a fine heading, the table linearly interpolated; unrounded, scaled by `ONE`. */
+export function sinFine(fine: number): number {
+  const h = Math.floor(fine / FINE);
+  const f = fine - h * FINE;
+  const a = sin(h);
+  return a + ((sin(h + 1) - a) * f) / FINE;
+}
+
+export function cosFine(fine: number): number {
+  return sinFine(fine + QUARTER * FINE);
+}

@@ -43,48 +43,76 @@ export interface Walked {
   size: number;
 }
 
+// Temporary: this reads the rules' new piece format only as far as the Kit's tiles can draw it, and
+// goes when the road is built from the rules' geometry (plan 24, task 4).
 export function walk(data: TrackData): Walked[] {
-  let x = data.start.x / TILE;
-  let y = data.start.y / TILE;
-  let dir: number = data.start.dir;
-  return data.pieces.map((piece): Walked => {
+  const cannot = (why: string): never => {
+    throw new Error(`track ${data.id} cannot be drawn with tiles: ${why}`);
+  };
+  const sx = data.start.x / TILE;
+  const sy = data.start.y / TILE;
+  let x = sx;
+  let y = sy;
+  const quarter = data.start.heading / 1024;
+  if (!Number.isInteger(quarter)) cannot('the start heading is not a quarter turn');
+  let dir = quarter & 3;
+  const straight = (tiles: number): Walked => {
     const entry = { x, y, dir };
+    x += at(DX, dir) * tiles;
+    y += at(DY, dir) * tiles;
+    return {
+      ...entry,
+      kind: 'straight',
+      tiles,
+      length: tiles,
+      cx: 0,
+      cy: 0,
+      rc: 0,
+      right: false,
+      side: 0,
+      size: 0,
+    };
+  };
+  return data.pieces.flatMap((piece): Walked[] => {
     if (piece.kind === 'straight') {
-      x += at(DX, dir) * piece.tiles;
-      y += at(DY, dir) * piece.tiles;
-      return {
-        ...entry,
-        kind: 'straight',
-        tiles: piece.tiles,
-        length: piece.tiles,
-        cx: 0,
-        cy: 0,
-        rc: 0,
-        right: false,
-        side: 0,
-        size: 0,
-      };
+      if (piece.length !== 1 && piece.length !== 2) return cannot('a straight is not 1 or 2 tiles');
+      return [straight(piece.length)];
     }
+    if (piece.kind === 'close') {
+      // What is left between here and the start along the heading, in whole tiles of 2 and 1.
+      const back = (sx - x) * at(DX, dir) + (sy - y) * at(DY, dir);
+      if (back < 1 || !Number.isInteger(back)) return cannot('the way back is not whole tiles');
+      const out: Walked[] = [];
+      for (let left = back; left > 0; left -= 2) out.push(straight(Math.min(2, left)));
+      return out;
+    }
+    const size = piece.radius + 0.5;
+    if (piece.angle !== 90 || (size !== 1 && size !== 2 && size !== 3)) {
+      return cannot('an arc is not a quarter turn of radius 0.5, 1.5 or 2.5');
+    }
+    const entry = { x, y, dir };
     const right = piece.turn === 'right';
     const side = right ? (dir + 1) & 3 : (dir + 3) & 3;
-    const rc = piece.size - 0.5;
+    const rc = piece.radius;
     const cx = x + at(DX, side) * rc;
     const cy = y + at(DY, side) * rc;
     x = cx + at(DX, dir) * rc;
     y = cy + at(DY, dir) * rc;
     dir = right ? (dir + 1) & 3 : (dir + 3) & 3;
-    return {
-      ...entry,
-      kind: 'corner',
-      tiles: 1,
-      length: (Math.PI / 2) * rc,
-      cx,
-      cy,
-      rc,
-      right,
-      side,
-      size: piece.size,
-    };
+    return [
+      {
+        ...entry,
+        kind: 'corner',
+        tiles: 1,
+        length: (Math.PI / 2) * rc,
+        cx,
+        cy,
+        rc,
+        right,
+        side,
+        size,
+      },
+    ];
   });
 }
 

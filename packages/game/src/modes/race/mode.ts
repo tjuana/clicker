@@ -42,7 +42,8 @@ export const TOUCHING = 8;
  * the wire format needs none.
  */
 export function carFlags(state: RaceState, car: Car): number {
-  const onGrass = Math.abs(walk(trackOf(state), car.piece, car.x, car.y).lateral) > RACE.road;
+  const track = trackOf(state);
+  const onGrass = Math.abs(walk(track, car.piece, car.x, car.y).lateral) > track.road;
   return (
     (car.finish !== null ? FINISHED : 0) |
     (onGrass ? ON_GRASS : 0) |

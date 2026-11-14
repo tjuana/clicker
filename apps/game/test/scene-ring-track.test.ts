@@ -210,30 +210,26 @@ describe('the scene track against the rules track', () => {
     pieces.forEach((own, i) => {
       const theirs = rules.pieces[i];
       if (theirs === undefined) throw new Error('no such piece');
-      expect(own.kind, `piece ${i} kind`).toBe(theirs.kind);
+      expect(own.kind === 'corner' ? 'arc' : 'straight', `piece ${i} kind`).toBe(theirs.kind);
+      expect(own.length * TILE, `piece ${i} length`).toBeCloseTo(theirs.length, -1);
       expect([own.x, own.y, own.dir], `piece ${i} entry`).toEqual([
         theirs.x / TILE,
         theirs.y / TILE,
-        theirs.dir,
+        theirs.heading / 1024,
       ]);
-      if (own.kind === 'corner' && theirs.kind === 'corner') {
-        expect([own.cx, own.cy, own.rc, own.side, own.right], `piece ${i} ring`).toEqual([
+      if (own.kind === 'corner' && theirs.kind === 'arc') {
+        expect([own.cx, own.cy, own.rc, own.right], `piece ${i} ring`).toEqual([
           theirs.cx / TILE,
           theirs.cy / TILE,
           theirs.rc / TILE,
-          theirs.side,
           theirs.right,
         ]);
+        expect(own.side, `piece ${i} side`).toBe((own.dir + (theirs.right ? 1 : 3)) & 3);
       }
     });
   });
 
-  it('draws exactly the tiles the rules claim, each for its own piece', () => {
-    const wanted = new Map<string, number>();
-    for (const [key, owner] of rules.tiles) {
-      const stride = 2 * 4096 + 1;
-      wanted.set(`${Math.floor(key / stride) - 4096},${(key % stride) - 4096}`, owner);
-    }
+  it('draws the tiles the rules centreline crosses, each for its own piece, and no others', () => {
     const drawn = new Map<string, number>();
     for (const place of placements(pieces)) {
       const size = place.model === 'straight' ? 1 : Number(place.model.slice(6));
@@ -246,7 +242,26 @@ describe('the scene track against the rules track', () => {
         }
       }
     }
-    expect(drawn).toEqual(wanted);
+    const crossed = new Set<string>();
+    rules.pieces.forEach((piece, i) => {
+      const n = Math.ceil(piece.length / (TILE / 8));
+      for (let k = 0; k < n; k++) {
+        const at = point(rules, i, Math.round(((k + 0.5) * piece.length) / n), 0);
+        const key = `${Math.floor(at.x / TILE)},${Math.floor(at.y / TILE)}`;
+        expect(drawn.get(key), `piece ${i} crosses ${key}`).toBe(i);
+        crossed.add(key);
+      }
+    });
+    // A straight's tiles are all crossed; a corner's block also holds tiles the centreline misses.
+    for (const [key, owner] of drawn) {
+      if (pieces[owner]?.kind === 'straight') expect(crossed.has(key), `tile ${key}`).toBe(true);
+    }
+  });
+
+  it('refuses a track the Kit cannot draw', () => {
+    const monza = TRACKS.monza15;
+    if (monza === undefined) throw new Error('no monza15');
+    expect(() => walk(monza)).toThrow(/cannot be drawn with tiles/);
   });
 
   /** Whether the ground-plane point lies in any triangle of the geometry. */

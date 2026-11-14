@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RACE } from '../src/modes/race/config';
-import { TILE, TURN } from '../src/modes/race/fixed';
+import { cos, ONE, sin, TILE, TURN } from '../src/modes/race/fixed';
 import {
   buildTrack,
-  DX,
-  DY,
   type Piece,
   point,
   project,
@@ -17,8 +15,11 @@ import { TRACKS } from '../src/modes/race/tracks';
 const ring = TRACKS.ring as TrackData;
 const track = buildTrack(ring);
 
-const S = (tiles: 1 | 2): Piece => ({ kind: 'straight', tiles });
-const R = (size: 1 | 2 | 3): Piece => ({ kind: 'corner', size, turn: 'right' });
+const S = (length: number): Piece => ({ kind: 'straight', length });
+const R = (radius: number, angle = 90): Piece => ({ kind: 'arc', radius, angle, turn: 'right' });
+/** The unit vector of a heading, in tiles' worth of units per unit. */
+const DX = (h: number) => cos(h) / ONE;
+const DY = (h: number) => sin(h) / ONE;
 
 function withPieces(pieces: Piece[]): TrackData {
   return { ...ring, pieces };
@@ -50,27 +51,31 @@ describe('the Ring', () => {
     expect(start).toBe(track.length);
   });
 
-  it('claims fifty tiles inside a 10 by 9 box, each by one piece', () => {
-    expect(track.tiles.size).toBe(50);
-    expect([track.bounds.width, track.bounds.height]).toEqual([10, 9]);
+  it('keeps every point of the corridor inside its bounds', () => {
+    track.pieces.forEach((piece, index) => {
+      for (let k = 0; k <= 8; k += 1) {
+        for (const lateral of [-track.wall, track.wall]) {
+          const p = point(track, index, Math.round((piece.length * k) / 8), lateral);
+          expect(Math.floor(p.x / TILE)).toBeGreaterThanOrEqual(track.bounds.x);
+          expect(Math.floor(p.x / TILE)).toBeLessThan(track.bounds.x + track.bounds.width);
+          expect(Math.floor(p.y / TILE)).toBeGreaterThanOrEqual(track.bounds.y);
+          expect(Math.floor(p.y / TILE)).toBeLessThan(track.bounds.y + track.bounds.height);
+        }
+      }
+    });
   });
 });
 
 describe('the validator', () => {
   it('refuses a chain that does not close, naming the piece that misses the start', () => {
+    // A smaller first corner moves the whole lap sideways: the closing straight cannot absorb that.
+    const pieces = [R(2.4), ...ring.pieces.slice(1)];
+    expect(faultOf(withPieces(pieces))).toMatch(/piece 12\b.*close.*misses by/);
+  });
+
+  it('refuses a chain that does not end in `close`', () => {
     const pieces = [...ring.pieces.slice(0, -1), S(1)];
     expect(faultOf(withPieces(pieces))).toMatch(/piece 12\b.*close/);
-  });
-
-  it('refuses a piece that sits on a tile another one claimed, naming both', () => {
-    // Four one-tile corners make a loop and return to the start; the fifth lies on the first.
-    const pieces = [R(1), R(1), R(1), R(1), R(1), R(1), S(1), S(1)];
-    expect(faultOf(withPieces(pieces))).toMatch(/piece 4\b.*piece 0\b/);
-  });
-
-  it('refuses a corner among the last two pieces: the grid stands on straights', () => {
-    const pieces = [...ring.pieces.slice(0, -1), R(1)];
-    expect(faultOf(withPieces(pieces))).toMatch(/piece 12\b.*straight/);
   });
 
   it('refuses a track whose trailing straights cannot hold the grid for every car', () => {
@@ -92,18 +97,16 @@ describe('the validator', () => {
 
   it('refuses a piece out of range, naming it', () => {
     const pieces = ring.pieces.slice();
-    pieces[3] = { kind: 'straight', tiles: 3 as 1 };
+    pieces[3] = { kind: 'straight', length: 0 };
     expect(faultOf(withPieces(pieces))).toMatch(/piece 3\b/);
-    pieces[3] = { kind: 'corner', size: 4 as 1, turn: 'left' };
+    pieces[3] = { kind: 'arc', radius: 2, angle: 400, turn: 'left' };
     expect(faultOf(withPieces(pieces))).toMatch(/piece 3\b/);
   });
 
-  it('refuses a start that is not an integer, not on an edge midpoint, or too far away', () => {
+  it('refuses a start that is not an integer or whose heading is out of range', () => {
     for (const start of [
       { ...ring.start, x: ring.start.x + 0.5 },
-      { ...ring.start, y: ring.start.y + 1 },
-      { ...ring.start, x: 5000 * TILE },
-      { ...ring.start, dir: 4 as 0 },
+      { ...ring.start, heading: TURN },
     ]) {
       expect(faultOf({ ...ring, start })).toMatch(/start/);
     }
@@ -160,15 +163,15 @@ describe('project and point', () => {
 
   it('keep going as a straight line past either end of a corner, along growing monotonically', () => {
     track.pieces.forEach((piece, index) => {
-      if (piece.kind !== 'corner') return;
+      if (piece.kind !== 'arc') return;
       const exit = track.pieces[(index + 1) % track.pieces.length];
       if (!exit) throw new Error('no exit');
-      const rx = (exit.dir + 1) & 3;
+      const rx = exit.heading + TURN / 4;
       for (const lateral of [-0.3, 0, 0.3].map((l) => l * TILE)) {
         let previous = Number.NEGATIVE_INFINITY;
         for (let s = -0.4 * TILE; s <= 0.8 * TILE; s += 128) {
-          const x = exit.x + (DX[exit.dir] ?? 0) * s + (DX[rx] ?? 0) * lateral;
-          const y = exit.y + (DY[exit.dir] ?? 0) * s + (DY[rx] ?? 0) * lateral;
+          const x = exit.x + DX(exit.heading) * s + DX(rx) * lateral;
+          const y = exit.y + DY(exit.heading) * s + DY(rx) * lateral;
           const { along } = project(track, index, Math.round(x), Math.round(y));
           expect(along, `piece ${index}, s ${s}, lateral ${lateral}`).toBeGreaterThan(previous);
           previous = along;
@@ -203,8 +206,8 @@ describe('walk', () => {
     const walked = walk(
       track,
       1,
-      edge.x + 100 * (DX[edge.dir] ?? 0),
-      edge.y + 100 * (DY[edge.dir] ?? 0),
+      Math.round(edge.x + 100 * DX(edge.heading)),
+      Math.round(edge.y + 100 * DY(edge.heading)),
     );
     expect(walked).toMatchObject({ piece: 2, crossed: 0 });
     expect(walked.along).toBeGreaterThan(0);
@@ -217,8 +220,8 @@ describe('walk', () => {
     const walked = walk(
       track,
       2,
-      entry.x - 100 * (DX[entry.dir] ?? 0),
-      entry.y - 100 * (DY[entry.dir] ?? 0),
+      Math.round(entry.x - 100 * DX(entry.heading)),
+      Math.round(entry.y - 100 * DY(entry.heading)),
     );
     expect(walked.piece).toBe(1);
     expect(walked.crossed).toBe(0);
@@ -229,12 +232,12 @@ describe('walk', () => {
     const last = track.pieces.length - 1;
     const line = track.pieces[0];
     if (!line) throw new Error('no piece');
-    const dx = DX[line.dir] ?? 0;
-    const dy = DY[line.dir] ?? 0;
-    const forward = walk(track, last, line.x + 50 * dx, line.y + 50 * dy);
+    const dx = DX(line.heading);
+    const dy = DY(line.heading);
+    const forward = walk(track, last, Math.round(line.x + 50 * dx), Math.round(line.y + 50 * dy));
     expect(forward).toMatchObject({ piece: 0, crossed: 1 });
     expect(forward.along).toBeGreaterThan(0);
-    const backward = walk(track, 0, line.x - 50 * dx, line.y - 50 * dy);
+    const backward = walk(track, 0, Math.round(line.x - 50 * dx), Math.round(line.y - 50 * dy));
     expect(backward).toMatchObject({ piece: last, crossed: -1 });
     expect(backward.along).toBeLessThan(track.pieces[last]?.length ?? 0);
   });
