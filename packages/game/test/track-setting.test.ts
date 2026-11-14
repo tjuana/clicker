@@ -41,7 +41,9 @@ describe('the track a host can choose', () => {
   });
 
   it('keeps the speed and the walls the host chose', () => {
+    // Speed and walls belong to the light cycles (the race refuses them), so this lobby is theirs.
     const state = run(raceLobby(), [
+      { type: 'setMode', playerId: 'host', mode: 'cycles' },
       { type: 'setSpeed', playerId: 'host', speed: 16 },
       { type: 'setWalls', playerId: 'host', walls: 'button' },
       { type: 'setTrack', playerId: 'host', track: 'ring' },

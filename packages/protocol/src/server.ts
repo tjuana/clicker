@@ -1,6 +1,5 @@
 import {
   type ClickerState,
-  type CyclesSettings,
   type CyclesState,
   carFlags,
   carsInOrder,
@@ -11,6 +10,7 @@ import {
   RACE,
   type RaceChanges,
   type RaceState,
+  type RoomSettings,
   type RoomState,
   SPEEDS,
   tickMsFor,
@@ -78,6 +78,8 @@ export const cyclesDataSchema = v.strictObject({
 });
 
 export const raceDataSchema = v.strictObject({
+  /** The track the host has picked; the next round is raced on it. */
+  track: v.string(),
   /** Milliseconds a tick lasts: the results are in ticks, and this turns them into time. */
   tickMs: v.number(),
   results: v.nullable(
@@ -299,7 +301,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 
 function cyclesDataOf(
   state: CyclesState,
-  settings: CyclesSettings,
+  settings: RoomSettings,
 ): v.InferOutput<typeof cyclesDataSchema> {
   const { results } = state;
   return {
@@ -322,8 +324,10 @@ function cyclesDataOf(
 function raceDataOf(state: RoomState): v.InferOutput<typeof raceDataSchema> {
   const { results } = state.modeState as RaceState;
   const tickMs = raceTickMs();
-  if (results === null) return { tickMs, results: null };
+  const track = state.settings.track;
+  if (results === null) return { track, tickMs, results: null };
   return {
+    track,
     tickMs,
     results: results.map((row) => ({
       id: row.publicId,

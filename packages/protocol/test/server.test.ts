@@ -246,14 +246,17 @@ describe('toSnapshot of a light-cycle room', () => {
 
   it('tells the clients the speed the host chose', () => {
     const { state } = cyclesRoom(1, 2);
-    const chosen = { ...state, settings: { speed: 16, walls: 'always' } } as const;
+    const chosen = {
+      ...state,
+      settings: { speed: 16, walls: 'always', track: 'monza15' },
+    } as const;
 
     expect(toSnapshot(chosen, 0).data).toMatchObject({ speed: 16 });
   });
 
   it('tells the clients how the host wants the walls laid', () => {
     const { state } = cyclesRoom(1, 2);
-    const chosen = { ...state, settings: { speed: 8, walls: 'button' } } as const;
+    const chosen = { ...state, settings: { speed: 8, walls: 'button', track: 'monza15' } } as const;
 
     const snapshot = toSnapshot(chosen, 0);
 
@@ -339,7 +342,9 @@ describe('toFull', () => {
     const { state } = cyclesRoom(2, 3);
 
     expect(cyclesFull(state)?.tickMs).toBe(125);
-    expect(cyclesFull({ ...state, settings: { speed: 16, walls: 'always' } })?.tickMs).toBe(62.5);
+    expect(
+      cyclesFull({ ...state, settings: { speed: 16, walls: 'always', track: 'monza15' } })?.tickMs,
+    ).toBe(62.5);
   });
 
   it('is refused by the parser without the tick length', () => {

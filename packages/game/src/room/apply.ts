@@ -1,5 +1,6 @@
 import { type ModeState, modeFor } from '../modes';
 import { comparePublicIds } from '../modes/clicker';
+import { TRACK_IDS } from '../modes/race/tracks';
 import { advance } from './advance';
 import type { Command, ErrorCode, GameEvent, InputCommand, JoinCommand } from './commands';
 import { configFor, DEFAULT_CONFIG, type GameConfig } from './config';
@@ -39,6 +40,8 @@ function handle(state: RoomState, command: Command, now: number, config: GameCon
       return setMode(state, command, now, config);
     case 'setSpeed':
       return setSpeed(state, command);
+    case 'setTrack':
+      return setTrack(state, command);
     case 'setWalls':
       return setWalls(state, command);
     case 'addBot':
@@ -127,6 +130,15 @@ function setSpeed(state: RoomState, command: Extract<Command, { type: 'setSpeed'
   if (state.mode !== 'cycles') return reject(state, command.playerId, 'not_supported');
   if (command.speed === state.settings.speed) return { state, events: [] };
   return { state: { ...state, settings: { ...state.settings, speed: command.speed } }, events: [] };
+}
+
+/** Any mode may hold the choice: it is read when a race starts. An id the rules do not know changes nothing. */
+function setTrack(state: RoomState, command: Extract<Command, { type: 'setTrack' }>): ApplyResult {
+  const refused = lobbyHostOnly(state, command.playerId);
+  if (refused !== null) return refused;
+  if (!(TRACK_IDS as readonly string[]).includes(command.track)) return { state, events: [] };
+  if (command.track === state.settings.track) return { state, events: [] };
+  return { state: { ...state, settings: { ...state.settings, track: command.track } }, events: [] };
 }
 
 function setWalls(state: RoomState, command: Extract<Command, { type: 'setWalls' }>): ApplyResult {

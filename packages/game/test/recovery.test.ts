@@ -161,7 +161,7 @@ describe('a light-cycle room stored mid-round by the build before', () => {
     const upgraded = upgradeStored(stored);
     const synced = syncConnections(abortRound(upgraded), { host: ['c-host'] }, 0);
 
-    expect(synced.settings).toEqual({ speed: 8, walls: 'always' });
+    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
     expect(synced.phase).toBe('lobby');
   });
 });

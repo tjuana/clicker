@@ -1,3 +1,5 @@
+import type { TrackId } from '../race/tracks';
+
 /** Everything here is counted in ticks or cells: the rules never see milliseconds. */
 export interface CyclesConfig {
   /**
@@ -46,12 +48,17 @@ export const DEFAULT_SPEED: Speed = 8;
 export const WALL_MODES = ['always', 'button'] as const;
 export type WallMode = (typeof WALL_MODES)[number];
 
-/** The room's settings that only the light cycles read. */
-export interface CyclesSettings {
+/** What the host chooses in the lobby: the cycles' pace and walls, the race's track. */
+export interface RoomSettings {
   speed: Speed;
   walls: WallMode;
+  track: TrackId;
 }
-export const DEFAULT_CYCLES_SETTINGS: CyclesSettings = { speed: DEFAULT_SPEED, walls: 'always' };
+export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
+  speed: DEFAULT_SPEED,
+  walls: 'always',
+  track: 'monza15',
+};
 
 /** Tuned for a 20 Hz tick: the spec's seconds are these ticks divided by twenty. */
 export const CYCLES_CONFIG: CyclesConfig = {
@@ -80,7 +87,10 @@ export const CYCLES_CONFIG: CyclesConfig = {
  * second and a respawn two at any speed. Rubber stays a count of ticks: it forgives latency,
  * and a slower tick already forgives more.
  */
-export function cyclesConfigFor({ speed, walls }: CyclesSettings): CyclesConfig {
+export function cyclesConfigFor({
+  speed,
+  walls,
+}: Pick<RoomSettings, 'speed' | 'walls'>): CyclesConfig {
   return {
     ...CYCLES_CONFIG,
     boostTicks: speed,

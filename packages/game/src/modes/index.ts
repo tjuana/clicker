@@ -1,7 +1,7 @@
 import type { GameConfig } from '../room/config';
 import { clickerMode } from './clicker/mode';
 import type { ClickerInput, ClickerState } from './clicker/state';
-import type { CyclesSettings } from './cycles/config';
+import type { RoomSettings } from './cycles/config';
 import { cyclesMode } from './cycles/mode';
 import type { CyclesInput, CyclesState } from './cycles/state';
 import type { TickChanges } from './cycles/step';
@@ -48,10 +48,10 @@ export interface Mode<S extends ModeState, I extends ModeInput, C extends ModeCh
     bot: boolean,
     now: number,
     config: GameConfig,
-    settings: CyclesSettings,
+    settings: RoomSettings,
   ): S;
   removePlayers(state: S, publicIds: string[]): S;
-  startRound(state: S, goAt: number, config: GameConfig, settings: CyclesSettings): S;
+  startRound(state: S, goAt: number, config: GameConfig, settings: RoomSettings): S;
   /** Foreign input — a click sent to the cycles — is ignored: the state comes back as it was. */
   applyInput(
     state: S,
@@ -59,20 +59,20 @@ export interface Mode<S extends ModeState, I extends ModeInput, C extends ModeCh
     input: ModeInput | I,
     now: number,
     config: GameConfig,
-    settings: CyclesSettings,
+    settings: RoomSettings,
   ): S;
   /** Only living modes have it; the room calls it once per tick while a round runs. */
-  step: ((state: S, settings: CyclesSettings) => { state: S; changes: C }) | null;
+  step: ((state: S, settings: RoomSettings) => { state: S; changes: C }) | null;
   /**
    * A player the room already knows joins again. The clicker must not touch their score; the
    * cycles bring a bike that left back. Called in any phase, so it must be harmless in a lobby.
    */
-  rejoin(state: S, publicId: string, settings: CyclesSettings): S;
+  rejoin(state: S, publicId: string, settings: RoomSettings): S;
   /** A player gone mid-round. The clicker keeps the score; the cycles take the bike off the field. */
   abandon(state: S, publicId: string): S;
   finish(state: S, names: Record<string, string>): S;
   /** An interrupted round: nothing of it may be left on screen in the lobby. */
-  clear(state: S, settings: CyclesSettings): S;
+  clear(state: S, settings: RoomSettings): S;
   /**
    * The round has reached its own end before the clock: the room ends it where it ends a deserted
    * one. A mode that only the clock ends answers `false`.

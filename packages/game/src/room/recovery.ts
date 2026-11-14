@@ -1,5 +1,5 @@
 import { modeFor } from '../modes';
-import { type CyclesSettings, DEFAULT_CYCLES_SETTINGS } from '../modes/cycles/config';
+import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config';
 import type { Player, RoomState } from './state';
 
 /**
@@ -25,12 +25,14 @@ export function abortRound(state: RoomState): RoomState {
  */
 export function upgradeStored(state: RoomState): RoomState {
   const stored = state as Omit<RoomState, 'settings'> & {
-    settings?: CyclesSettings;
-    speed?: CyclesSettings['speed'];
+    settings?: RoomSettings;
+    speed?: RoomSettings['speed'];
   };
-  const settings: CyclesSettings = stored.settings ?? {
-    ...DEFAULT_CYCLES_SETTINGS,
-    speed: stored.speed ?? DEFAULT_CYCLES_SETTINGS.speed,
+  // Spread over the defaults: a settings object stored before `track` (or `walls`) existed
+  // gets what it lacked.
+  const settings: RoomSettings = {
+    ...DEFAULT_ROOM_SETTINGS,
+    ...(stored.settings ?? { speed: stored.speed ?? DEFAULT_ROOM_SETTINGS.speed }),
   };
   const players: Record<string, Player> = {};
   for (const [playerId, player] of Object.entries(state.players)) {

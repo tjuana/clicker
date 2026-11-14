@@ -1,6 +1,6 @@
 import type { ModeId, ModeState } from '../modes';
 import { createClickerState } from '../modes/clicker/state';
-import { type CyclesSettings, DEFAULT_CYCLES_SETTINGS } from '../modes/cycles/config';
+import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config';
 
 export type Phase = 'lobby' | 'countdown' | 'running' | 'results';
 
@@ -35,7 +35,7 @@ export interface RoomState {
   round: Round | null;
   notice: Notice | null;
   /** The light cycles' pace and walls. Live here, not in the mode, so they outlast a trip through the clicker. */
-  settings: CyclesSettings;
+  settings: RoomSettings;
   /** Everything only the mode knows: scores, results, its own timers. */
   modeState: ModeState;
 }
@@ -50,7 +50,7 @@ export function createRoomState(): RoomState {
     nextSeq: 1,
     round: null,
     notice: null,
-    settings: DEFAULT_CYCLES_SETTINGS,
+    settings: DEFAULT_ROOM_SETTINGS,
     modeState: createClickerState(),
   };
 }

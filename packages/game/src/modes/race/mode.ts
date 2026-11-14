@@ -1,5 +1,6 @@
 import type { Mode } from '..';
 import { comparePublicIds } from '../clicker';
+import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import { RACE } from './config';
 import { gridSpot, over, raceOrder, raceResults, startRace, stepRace } from './race';
@@ -14,7 +15,6 @@ export interface RaceInput {
 }
 
 const KEYS = GAS | BRAKE | LEFT | RIGHT;
-const TRACK_ID = 'ring';
 
 // Built once per track and then kept: a track is derived from constant data, and the step needs
 // it every tick. Keyed by the id the state carries, so the rules follow the race they are given.
@@ -62,7 +62,7 @@ function withCars(state: RaceState, cars: Car[]): RaceState {
 }
 
 export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
-  create: (seed) => emptyRace(TRACK_ID, seed),
+  create: (seed) => emptyRace(DEFAULT_ROOM_SETTINGS.track, seed),
   addPlayer: (state, publicId, bot) => {
     if (state.index[publicId] !== undefined) return state;
     // A new car takes the next free slot.
@@ -90,11 +90,14 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
   // Slots are given here, in the room's order of the public ids, and not when a player joins: the
   // grid, the bots' pace and every tie-break follow the slot, and none of them may depend on
   // who happened to connect first.
-  startRound: (state) => {
+  // The track is the room's setting, read here and nowhere else: a lobby may change it any time
+  // before the round, and the cars are put on the grid of the track the round is raced on.
+  startRound: (state, _goAt, _config, settings) => {
     const cars = [...state.cars]
       .sort((a, b) => comparePublicIds(a.publicId, b.publicId))
       .map((car, slot) => ({ ...car, slot }));
-    return startRace(withCars(state, cars), trackOf(state), RACE);
+    const chosen = { ...state, track: settings.track };
+    return startRace(withCars(chosen, cars), trackOf(chosen), RACE);
   },
   applyInput: (state, publicId, input) => {
     if (input.type !== 'keys') return state;

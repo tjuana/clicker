@@ -80,7 +80,7 @@ describe('the race snapshot', () => {
     const snapshot = toSnapshot(state, 5);
 
     expect(snapshot.mode).toBe('race');
-    expect(snapshot.data).toEqual({ tickMs: 1000 / 30, results: null });
+    expect(snapshot.data).toEqual({ track: 'monza15', tickMs: 1000 / 30, results: null });
     expect(parseServerMessage(JSON.stringify(snapshot))).toEqual(snapshot);
   });
 
@@ -148,7 +148,7 @@ describe('the race full', () => {
     const full = toFull(state);
 
     if (full?.mode !== 'race') throw new Error('expected a race full');
-    expect(full.track).toBe('ring');
+    expect(full.track).toBe('monza15');
     expect(full.tickMs).toBeCloseTo(1000 / 30);
     expect(full.laps).toBe(3);
     expect(full.tick).toBe(5);

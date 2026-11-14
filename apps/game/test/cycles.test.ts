@@ -452,7 +452,11 @@ describe('the speed of a light-cycle room', () => {
 
     expect(snapshot.phase).toBe('lobby');
     expect(snapshot.notice).toBe('round_aborted');
-    expect((await storedState(roomId))?.settings).toEqual({ speed: 8, walls: 'always' });
+    expect((await storedState(roomId))?.settings).toEqual({
+      speed: 8,
+      walls: 'always',
+      track: 'monza15',
+    });
   });
 
   it('makes the room tick at the new pace, not the one the room was created with', async () => {
@@ -508,7 +512,11 @@ describe('the walls of a light-cycle room', () => {
     await seen(host, 'button');
     await seen(guest, 'button');
     await vi.waitFor(async () =>
-      expect((await storedState(roomId))?.settings).toEqual({ speed: 20, walls: 'button' }),
+      expect((await storedState(roomId))?.settings).toEqual({
+        speed: 20,
+        walls: 'button',
+        track: 'monza15',
+      }),
     );
   });
 

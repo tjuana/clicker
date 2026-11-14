@@ -178,6 +178,12 @@ export class Room extends Server<Env> {
           connection,
         );
         return;
+      case 'setTrack':
+        await this.#run(
+          { type: 'setTrack', playerId: session.playerId, track: incoming.track },
+          connection,
+        );
+        return;
       case 'setWalls':
         await this.#run(
           { type: 'setWalls', playerId: session.playerId, walls: incoming.walls },

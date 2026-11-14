@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CYCLES_CONFIG,
   cyclesConfigFor,
-  DEFAULT_CYCLES_SETTINGS,
+  DEFAULT_ROOM_SETTINGS,
   WALL_MODES,
 } from '../src/modes/cycles/config';
 import { apply } from '../src/room/apply';
@@ -16,9 +16,9 @@ function cyclesLobby(): RoomState {
 
 describe('the walls a host can choose', () => {
   it('start as they always were', () => {
-    expect(DEFAULT_CYCLES_SETTINGS).toEqual({ speed: 8, walls: 'always' });
+    expect(DEFAULT_ROOM_SETTINGS).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
     expect(WALL_MODES).toEqual(['always', 'button']);
-    expect(createRoomState().settings).toEqual(DEFAULT_CYCLES_SETTINGS);
+    expect(createRoomState().settings).toEqual(DEFAULT_ROOM_SETTINGS);
   });
 });
 
@@ -65,7 +65,7 @@ describe('setWalls', () => {
       { type: 'setWalls', playerId: 'host', walls: 'button' },
     ]);
 
-    expect(state.settings).toEqual({ speed: 16, walls: 'button' });
+    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'monza15' });
   });
 
   it('lets the host choose again once the results are in', () => {
@@ -145,7 +145,7 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...legacy, speed: 12 } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 12, walls: 'always' });
+    expect(synced.settings).toEqual({ speed: 12, walls: 'always', track: 'monza15' });
   });
 
   it('reads as the defaults when it had no speed either', () => {
@@ -153,7 +153,16 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored(legacy as unknown as RoomState);
 
-    expect(synced.settings).toEqual(DEFAULT_CYCLES_SETTINGS);
+    expect(synced.settings).toEqual(DEFAULT_ROOM_SETTINGS);
+  });
+
+  it('races on the default track when its settings had none', () => {
+    const lobby = cyclesLobby();
+    const { track: _track, ...before } = lobby.settings;
+
+    const synced = upgradeStored({ ...lobby, settings: before } as unknown as RoomState);
+
+    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
   });
 
   it('keeps settings that were stored', () => {
