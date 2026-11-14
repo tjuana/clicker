@@ -222,7 +222,68 @@ export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
     closeMiss,
   };
   track.bounds = boundsOf(track);
+  checkClearance(track);
   return track;
+}
+
+/** Two stretches nearer than this along the lap are neighbours, not a corridor folded on itself. */
+const NEIGHBOUR = 3 * TILE;
+
+/**
+ * Refuses a track whose corridor comes within a tenth of a tile of itself. The centreline is
+ * sampled every half tile into a grid whose cell is the clearance, so every sample that can
+ * be too close lies in its own cell or the eight round it: the work is linear in the length
+ * of the track, not quadratic in its samples. It runs once per build, not per tick.
+ */
+function checkClearance(track: Track): void {
+  const clear = 2 * track.wall + TILE / 10;
+  const clear2 = clear * clear;
+  const { bounds } = track;
+  const w = Math.floor((bounds.width * TILE) / clear) + 1;
+  const h = Math.floor((bounds.height * TILE) / clear) + 1;
+  const head = new Int32Array(w * h).fill(-1);
+  const next: number[] = [];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const along: number[] = [];
+  const owner: number[] = [];
+  const cellOf = (v: number, origin: number, limit: number) =>
+    Math.min(limit - 1, Math.max(0, Math.floor((v - origin * TILE) / clear)));
+  track.pieces.forEach((piece, index) => {
+    const n = Math.max(1, Math.ceil(piece.length / (TILE / 2)));
+    for (let k = 0; k < n; k += 1) {
+      const d = Math.round((piece.length * k) / n);
+      const p = point(track, index, d, 0);
+      const cell = cellOf(p.y, bounds.y, h) * w + cellOf(p.x, bounds.x, w);
+      next.push(head[cell] as number);
+      head[cell] = xs.length;
+      xs.push(p.x);
+      ys.push(p.y);
+      along.push(piece.start + d);
+      owner.push(index);
+    }
+  });
+  for (let i = 0; i < xs.length; i += 1) {
+    const cx = cellOf(xs[i] as number, bounds.x, w);
+    const cy = cellOf(ys[i] as number, bounds.y, h);
+    for (let gy = Math.max(0, cy - 1); gy <= Math.min(h - 1, cy + 1); gy += 1) {
+      for (let gx = Math.max(0, cx - 1); gx <= Math.min(w - 1, cx + 1); gx += 1) {
+        for (let j = head[gy * w + gx] as number; j >= 0; j = next[j] as number) {
+          if (j >= i) continue;
+          // Along the lap the shorter way round: the start line is no gap between the two ends.
+          const gap = Math.abs((along[i] as number) - (along[j] as number));
+          if (Math.min(gap, track.length - gap) <= NEIGHBOUR) continue;
+          const dx = (xs[i] as number) - (xs[j] as number);
+          const dy = (ys[i] as number) - (ys[j] as number);
+          if (dx * dx + dy * dy < clear2) {
+            const a = Math.min(owner[i] as number, owner[j] as number);
+            const b = Math.max(owner[i] as number, owner[j] as number);
+            fail0(`piece ${a} and piece ${b} run too close: the corridors would overlap`);
+          }
+        }
+      }
+    }
+  }
 }
 
 /** The tiles the corridor can reach: the centreline sampled every half tile, plus the wall and a tile. */

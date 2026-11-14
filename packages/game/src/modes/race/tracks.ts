@@ -69,6 +69,10 @@ function monza(id: string, name: string, width: number, gridColumns: number): Tr
 const SERRAGLIO = 5.2;
 const BACK = 2.95;
 
+/** The tracks the lobby lists, in its order. */
+export const TRACK_IDS = ['monza15', 'monza20', 'ring'] as const;
+export type TrackId = (typeof TRACK_IDS)[number];
+
 export const TRACKS: Record<string, TrackData> = {
   [RING.id]: RING,
   monza15: monza('monza15', 'Monza 1.5', 1.5, 3),

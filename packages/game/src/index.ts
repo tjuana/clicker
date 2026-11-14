@@ -27,6 +27,7 @@ export {
 export {
   AT_WALL,
   BRAKE,
+  buildTrack,
   carFlags,
   carsInOrder,
   FINISHED,
@@ -35,6 +36,7 @@ export {
   ON_GRASS,
   onField,
   type Piece,
+  point,
   RACE,
   type RaceChanges,
   type RaceInput,
@@ -43,8 +45,11 @@ export {
   RIGHT,
   TILE,
   TOUCHING,
+  TRACK_IDS,
   TRACKS,
+  type Track,
   type TrackData,
+  type TrackId,
   TURN,
 } from './modes/race';
 export { type ApplyResult, apply } from './room/apply';
