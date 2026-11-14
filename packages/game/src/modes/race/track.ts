@@ -115,6 +115,7 @@ export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
   chain.forEach((piece, index) => {
     if (piece.kind === 'straight') {
       if (!(piece.length > 0)) fail(index, 'a straight has a positive length');
+      if (Math.round(piece.length * TILE) < 1) fail(index, 'a straight shorter than one unit');
     } else if (piece.kind === 'arc') {
       if (piece.turn !== 'left' && piece.turn !== 'right')
         fail(index, 'an arc turns left or right');
@@ -142,6 +143,8 @@ export function buildTrack(data: TrackData, config: RaceConfig = RACE): Track {
       const right = piece.turn === 'right';
       const next = cum + (right ? piece.angle : -piece.angle);
       const steps = Math.abs(Math.round((next * TURN) / 360) - Math.round((cum * TURN) / 360));
+      // Judged on the steps it really gets, which rounding of the running angle decides.
+      if (steps < 1) fail(index, 'an arc sweeps less than one heading step');
       const rc = Math.round(piece.radius * TILE);
       const length = Math.round((rc * steps * 2 * Math.PI) / TURN);
       // The centre is to the right of travel for a right turn, 1/4 turn from the heading.
