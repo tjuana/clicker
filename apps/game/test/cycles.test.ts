@@ -1,4 +1,4 @@
-import { abortAllDurableObjects, runInDurableObject } from 'cloudflare:test';
+import { abortAllDurableObjects, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import type { CyclesState, RoomState } from '@clicker/game';
 import { generateId, type SnapshotMessage } from '@clicker/protocol';
@@ -435,9 +435,17 @@ describe('the speed of a light-cycle room', () => {
    * The steps a room at `speed` takes in `ms` of its own clock. The room steps when its clock says
    * a tick is owed, and this holds the clock still from before the round, so the count is the
    * room's arithmetic: counting the ticks of a real round counted the machine's load as well.
+   * The countdown is long and its alarm run by hand: with the room's clock held still, an alarm the
+   * real clock fired early would find nothing due and re-arm for a moment already past, and workerd
+   * can drop that one, leaving the room in the countdown for good.
    */
   async function ticksIn(speed: number, ms: number): Promise<number> {
-    const host = await withRound(LONG_ROUND_MS, () => lobbyAt(speed));
+    const roomId = generateId();
+    const host = await withRound(
+      LONG_ROUND_MS,
+      () => lightCycleLobby(roomId, 1, speed),
+      LONG_ROUND_MS,
+    );
     const clock = vi.spyOn(Date, 'now');
     try {
       clock.mockReturnValue(Date.now());
@@ -447,6 +455,7 @@ describe('the speed of a light-cycle room', () => {
       );
       const goAt = countdown.round?.goAt as number;
       clock.mockReturnValue(goAt);
+      await runDurableObjectAlarm(env.Room.get(env.Room.idFromName(roomId)));
       await host.waitFor(isRunning);
       clock.mockReturnValue(goAt + ms);
       // The owed steps run in one wake; a resync sent after the first of them is answered after

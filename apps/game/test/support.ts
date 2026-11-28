@@ -103,15 +103,25 @@ export async function connect(roomId: string): Promise<Client> {
  */
 export const LONG_ROUND_MS = 60_000;
 
-/** Runs `body` with rounds `ms` long. The room reads it when it is made, so only rooms `body` makes. */
-export async function withRound<T>(ms: number, body: () => Promise<T>): Promise<T> {
-  const mutableEnv = env as unknown as { ROUND_MS: string };
+/**
+ * Runs `body` with rounds `ms` long, and countdowns `countdownMs` long when given. The room reads
+ * both when it is made, so only rooms `body` makes.
+ */
+export async function withRound<T>(
+  ms: number,
+  body: () => Promise<T>,
+  countdownMs?: number,
+): Promise<T> {
+  const mutableEnv = env as unknown as { ROUND_MS: string; COUNTDOWN_MS: string };
   const original = mutableEnv.ROUND_MS;
+  const originalCountdown = mutableEnv.COUNTDOWN_MS;
   mutableEnv.ROUND_MS = String(ms);
+  if (countdownMs !== undefined) mutableEnv.COUNTDOWN_MS = String(countdownMs);
   try {
     return await body();
   } finally {
     mutableEnv.ROUND_MS = original;
+    mutableEnv.COUNTDOWN_MS = originalCountdown;
   }
 }
 
