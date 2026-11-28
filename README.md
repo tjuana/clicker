@@ -23,8 +23,8 @@ crash puts you back in two seconds. Three-minute rounds, up to twenty riders wit
 kills. The host can put the walls on a key: then a bike lays its wall only while W or ↑ is held,
 from four seconds of energy that refill in eight, and every kill adds a second.
 
-**Race** — three laps of a track the host picks in the lobby: the Temple of Speed, after Monza, at
-two widths for now, or the shorter Ring. Tracks are straights and arcs at any angle; the road is
+**Race** — three laps of a track the host picks in the lobby: the Temple of Speed, after Monza and
+twice the Ring's width, or the shorter Ring. Tracks are straights and arcs at any angle; the road is
 drawn from the rules' own geometry, with textured asphalt and grass under a real sky. W / ↑ gas,
 S / ↓ brake, A / D or the arrows steer; on a phone, four buttons. Cars bump each other, up to twenty
 racers with bots, ranked by laps and time. Everything runs on the server; the client draws.
@@ -73,7 +73,7 @@ single deploy.
 A game is a directory under `packages/game/src/modes/` behind the `Mode` interface — derived from
 the clicker and the light cycles once both existed — plus its schemas in `packages/protocol` and its
 screens on the client. It does not touch the room, the message envelope or the lobby. Input travels
-as a generic `input` command only the mode interprets, and a protocol version (now 4) tells an old
+as a generic `input` command only the mode interprets, and a protocol version (now 5) tells an old
 tab to reload instead of letting it misread a message in silence.
 
 What comes next is in [docs/superpowers/specs](docs/superpowers/specs/): proposals for a textured
@@ -105,9 +105,9 @@ pnpm --filter @clicker/app run deploy     # build and publish to Cloudflare
 
 | Part | State |
 |---|---|
-| Game rules (`packages/game`) | clicker, light cycles and the race, 503 tests |
+| Game rules (`packages/game`) | clicker, light cycles and the race, 496 tests |
 | Wire format (`packages/protocol`) | version 5, 130 tests |
-| Room server and client (`apps/game`) | 417 tests, including integration tests in the Workers runtime |
+| Room server and client (`apps/game`) | 404 tests, including integration tests in the Workers runtime |
 | End to end | a clicker round, a light-cycle round against bots, walls on a key, a race, the track picker, and the draw calls of a frame, desktop and phone |
 | Deploy | every push to `main`, through Cloudflare Workers Builds |
 

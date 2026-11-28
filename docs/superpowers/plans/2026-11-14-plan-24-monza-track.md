@@ -174,7 +174,7 @@ store's settings actions (where `setSpeed` is sent), `apps/game/src/client/strin
 
 ### Task 7 (`engine`, after the owner's choice)
 
-- [ ] Keep the chosen width as one id, `temple` (or the owner's name for it); drop the other from
+- [x] Keep the chosen width as one id, `temple` (or the owner's name for it); drop the other from
   `TRACKS` and `TRACK_IDS`; make it the default. Tests follow. Commit:
   `feat: the Temple of Speed at the width the owner chose`.
 
@@ -210,6 +210,12 @@ store's settings actions (where `setSpeed` is sent), `apps/game/src/client/strin
 - **`cycles.test.ts`, the alarm-bound flake from plan 21,** now fails one test in most full runs
   of the app suite (a different test each time); alone it passes 26 of 26 every time. The new room
   tests add load. The fix is on the owner's branch `claude/magical-rosalind-0a3412`.
+
+- **Task 7: the owner chose 2×** ("можно шире", 2026-11-28). The `monza()` factory went with the
+  second width, the picker's width suffix with the need to tell two Monzas apart, and the e2e's
+  width assertions with it. The protocol stays at 5: it was bumped in this plan and never
+  deployed, so no client knows the old ids, and a stored dev room on `monza15` races on the
+  default.
 
 ## What the review found
 

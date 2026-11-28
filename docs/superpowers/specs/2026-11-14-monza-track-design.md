@@ -214,8 +214,12 @@ purity green). Where it differs from the sections above, this wins:
   race state.
 - **The scene draws the track being raced** (the race model's), not the room's next choice.
 - **Protocol version 5.** The race's lobby data carries `track`.
-- **Names:** both widths are "Temple of Speed", told apart in the lobby by "1.5×" and "2×"; the mode
-  is called "Race".
+- **Names:** the track is "Temple of Speed"; the mode is called "Race".
+- **The width is 2×** (the owner, 2026-11-28, after driving both): one track, `temple`, width 2 and
+  four grid columns, the default. The 1.5× variant is gone; a stored room on its id races on the
+  default. Wider still needs wider chicanes, not a bigger number: an arc's radius must reach half
+  the width, and the chicanes are 1.3. The protocol stays at version 5, which never shipped with
+  the old ids.
 
 ## 10. Plans
 
