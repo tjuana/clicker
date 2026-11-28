@@ -219,7 +219,7 @@ describe('a light-cycle room over websocket', () => {
   });
 
   it('answers resync with the whole round', async () => {
-    const host = await lightCycleLobby(generateId());
+    const host = await withRound(LONG_ROUND_MS, () => lightCycleLobby(generateId()));
     host.send({ type: 'start' });
     await host.waitFor(isRunning);
 
