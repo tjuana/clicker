@@ -53,35 +53,30 @@ test('the host sees one choice per track, each with its outline, name and length
     expect(Math.abs(Number(shown?.[1]) - tiles)).toBeLessThan(0.06);
   }
 
-  // The two Monzas must be told apart at a glance.
-  await expect(host.getByTestId('track-monza15')).toContainText('1.5×');
-  await expect(host.getByTestId('track-monza20')).toContainText('2×');
-  await expect(host.getByTestId('track-monza15')).not.toContainText('2×');
-
-  await expect(host.getByTestId('track-monza15')).toHaveAttribute('aria-pressed', 'true');
-  await host.getByTestId('track-monza20').click();
-  await expect(host.getByTestId('track-monza20')).toHaveAttribute('aria-pressed', 'true');
-  await expect(host.getByTestId('track-monza15')).toHaveAttribute('aria-pressed', 'false');
+  await expect(host.getByTestId('track-temple')).toHaveAttribute('aria-pressed', 'true');
+  await host.getByTestId('track-ring').click();
+  await expect(host.getByTestId('track-ring')).toHaveAttribute('aria-pressed', 'true');
+  await expect(host.getByTestId('track-temple')).toHaveAttribute('aria-pressed', 'false');
 
   await closePlayer(host);
 });
 
 test('a guest reads the chosen track but cannot change it', async ({ baseURL }) => {
   const host = await hostInRaceLobby(baseURL);
-  await host.getByTestId('track-monza20').click();
-  await expect(host.getByTestId('track-monza20')).toHaveAttribute('aria-pressed', 'true');
+  await host.getByTestId('track-ring').click();
+  await expect(host.getByTestId('track-ring')).toHaveAttribute('aria-pressed', 'true');
 
   const guest = await openPlayer(baseURL);
   await guest.goto(host.url());
   await enterName(guest, 'Boris');
 
-  await expect(guest.getByTestId('mode-summary')).toContainText(trackName('monza20'));
-  await expect(guest.getByTestId('track-monza20')).toHaveCount(0);
+  await expect(guest.getByTestId('mode-summary')).toContainText(trackName('ring'));
   await expect(guest.getByTestId('track-ring')).toHaveCount(0);
+  await expect(guest.getByTestId('track-temple')).toHaveCount(0);
 
   // The host changes it and the guest's line follows.
-  await host.getByTestId('track-ring').click();
-  await expect(guest.getByTestId('mode-summary')).toContainText(trackName('ring'));
+  await host.getByTestId('track-temple').click();
+  await expect(guest.getByTestId('mode-summary')).toContainText(trackName('temple'));
 
   await closePlayer(host);
   await closePlayer(guest);

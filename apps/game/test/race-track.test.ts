@@ -38,10 +38,10 @@ function storedState(roomId: string): Promise<RoomState | undefined> {
 }
 
 describe('the track of a race room', () => {
-  it('is the short Monza until the host says otherwise', async () => {
+  it('is the Temple of Speed until the host says otherwise', async () => {
     const host = await raceLobby(generateId());
 
-    await seen(host, 'monza15');
+    await seen(host, 'temple');
   });
 
   it('follows the host, reaches every client and is stored with the room', async () => {
@@ -51,12 +51,12 @@ describe('the track of a race room', () => {
     guest.send({ type: 'join', playerId: generateId(), name: 'Боря' });
     await guest.waitFor(isWelcome);
 
-    host.send({ type: 'setTrack', track: 'monza20' });
+    host.send({ type: 'setTrack', track: 'ring' });
 
-    await seen(host, 'monza20');
-    await seen(guest, 'monza20');
+    await seen(host, 'ring');
+    await seen(guest, 'ring');
     await vi.waitFor(async () =>
-      expect((await storedState(roomId))?.settings).toMatchObject({ track: 'monza20' }),
+      expect((await storedState(roomId))?.settings).toMatchObject({ track: 'ring' }),
     );
   });
 
@@ -80,6 +80,6 @@ describe('the track of a race room', () => {
     guest.send({ type: 'setTrack', track: 'ring' });
 
     expect((await guest.waitFor(isError)).code).toBe('not_host');
-    expect((await storedState(roomId))?.settings).toMatchObject({ track: 'monza15' });
+    expect((await storedState(roomId))?.settings).toMatchObject({ track: 'temple' });
   });
 });

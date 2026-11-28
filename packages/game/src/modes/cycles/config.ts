@@ -57,7 +57,7 @@ export interface RoomSettings {
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   speed: DEFAULT_SPEED,
   walls: 'always',
-  track: 'monza15',
+  track: 'temple',
 };
 
 /** Tuned for a 20 Hz tick: the spec's seconds are these ticks divided by twenty. */

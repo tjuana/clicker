@@ -455,7 +455,7 @@ describe('the speed of a light-cycle room', () => {
     expect((await storedState(roomId))?.settings).toEqual({
       speed: 8,
       walls: 'always',
-      track: 'monza15',
+      track: 'temple',
     });
   });
 
@@ -515,7 +515,7 @@ describe('the walls of a light-cycle room', () => {
       expect((await storedState(roomId))?.settings).toEqual({
         speed: 20,
         walls: 'button',
-        track: 'monza15',
+        track: 'temple',
       }),
     );
   });

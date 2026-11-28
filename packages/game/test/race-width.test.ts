@@ -13,12 +13,12 @@ import { config as gameConfig } from './support';
  * stands and where the grass begins. Everything is read off the cars' places, never off the
  * helpers that put them there.
  */
-const track = buildTrack(TRACKS.monza20 as TrackData);
+const track = buildTrack(TRACKS.temple as TrackData);
 
 describe('the bots on a corridor twice as wide', () => {
   /** Where a bot of this slot, alone on the track, is on the first straight once it has settled. */
   function lateralOf(slot: number): number {
-    let state = startRace(emptyRace('monza20', 1, [newCar(slot, 'b', true)]), track, RACE);
+    let state = startRace(emptyRace('temple', 1, [newCar(slot, 'b', true)]), track, RACE);
     for (let tick = 0; tick < 300; tick += 1) {
       state = stepRace(state, track, RACE).state;
       const car = state.cars[0];
@@ -49,7 +49,7 @@ describe('the bots on a corridor twice as wide', () => {
 
 describe('the grid on a corridor twice as wide', () => {
   const cars = Array.from({ length: RACE.maxCars }, (_, slot) => newCar(slot, `b${slot}`, true));
-  const state = startRace(emptyRace('monza20', 1, cars), track, RACE);
+  const state = startRace(emptyRace('temple', 1, cars), track, RACE);
   const columns = track.gridColumns;
 
   it('has four columns', () => {
@@ -78,7 +78,7 @@ describe('the grid on a corridor twice as wide', () => {
 });
 
 describe('the grass on a corridor twice as wide', () => {
-  const settings = { ...DEFAULT_ROOM_SETTINGS, track: 'monza20' } as const;
+  const settings = { ...DEFAULT_ROOM_SETTINGS, track: 'temple' } as const;
   const room = raceMode.startRound(
     raceMode.addPlayer(raceMode.create(1), '1', false, 0, gameConfig(), settings),
     0,

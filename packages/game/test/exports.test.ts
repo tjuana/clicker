@@ -16,8 +16,8 @@ describe('what a client needs to draw a built track', () => {
   it('exports buildTrack, point and the track ids, the ids in order and matching TRACKS', () => {
     const track: game.Track = game.buildTrack(game.TRACKS.ring as game.TrackData);
     const ids: game.TrackId[] = [...game.TRACK_IDS];
-    expect(game.TRACK_IDS).toEqual(['monza15', 'monza20', 'ring']);
-    expect(ids).toHaveLength(3);
+    expect(game.TRACK_IDS).toEqual(['temple', 'ring']);
+    expect(ids).toHaveLength(2);
     expect(new Set(game.TRACK_IDS)).toEqual(new Set(Object.keys(game.TRACKS)));
     const p = game.point(track, 0, 0, 0);
     expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true);

@@ -24,8 +24,8 @@ function raceLobby(): RoomState {
 
 describe('the track a host can choose', () => {
   it('starts as the short Monza', () => {
-    expect(createRoomState().settings.track).toBe('monza15');
-    expect(raceLobby().settings.track).toBe('monza15');
+    expect(createRoomState().settings.track).toBe('temple');
+    expect(raceLobby().settings.track).toBe('temple');
   });
 
   it.each(TRACK_IDS)('lets the host choose %s in the lobby', (track) => {
@@ -61,7 +61,7 @@ describe('the track a host can choose', () => {
     );
 
     expect(result.events).toEqual([{ type: 'rejected', playerId: 'guest', code: 'not_host' }]);
-    expect(result.state.settings.track).toBe('monza15');
+    expect(result.state.settings.track).toBe('temple');
   });
 
   it.each(['countdown', 'running'] as const)('is refused during %s', (phase) => {
@@ -73,7 +73,7 @@ describe('the track a host can choose', () => {
     const result = apply(live, { type: 'setTrack', playerId: 'host', track: 'ring' }, now, RACE);
 
     expect(result.events).toEqual([{ type: 'rejected', playerId: 'host', code: 'wrong_phase' }]);
-    expect(result.state.settings.track).toBe('monza15');
+    expect(result.state.settings.track).toBe('temple');
   });
 
   it('ignores an id that is not a track', () => {
@@ -125,7 +125,7 @@ describe('the round raced on the chosen track', () => {
 
   it('follows a change made after a previous round', () => {
     const first = apply(raceLobby(), { type: 'start', playerId: 'host' }, 0, RACE).state;
-    expect(raceOf(first).track).toBe('monza15');
+    expect(raceOf(first).track).toBe('temple');
     const back = { ...first, phase: 'lobby' as const, round: null };
 
     const next = run(back, [

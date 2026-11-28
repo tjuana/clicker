@@ -53,7 +53,7 @@ describe('a track that runs too close to itself', () => {
   });
 
   it('loads every track the game ships', () => {
-    for (const id of ['ring', 'monza15', 'monza20']) {
+    for (const id of ['ring', 'temple']) {
       expect(() => buildTrack(TRACKS[id] as TrackData), id).not.toThrow();
     }
   });
@@ -141,7 +141,7 @@ describe('the grid across the corridor', () => {
   });
 
   it('is accepted for the columns the shipped tracks have', () => {
-    for (const id of ['ring', 'monza15', 'monza20']) {
+    for (const id of ['ring', 'temple']) {
       expect(() => buildTrack(TRACKS[id] as TrackData), id).not.toThrow();
     }
   });
@@ -159,7 +159,7 @@ describe('the closure tolerance', () => {
   });
 
   it('accepts the tuned Monza, whose miss is a few units', () => {
-    for (const id of ['monza15', 'monza20']) {
+    for (const id of ['temple']) {
       const track = buildTrack(TRACKS[id] as TrackData);
       expect(Math.abs(track.closeMiss), id).toBeLessThanOrEqual(TILE / 100);
       expect(track.closeMiss, id).toBe(-7);
@@ -169,16 +169,16 @@ describe('the closure tolerance', () => {
 
 describe('an arc too narrow for the corridor', () => {
   it('is refused, naming the piece, when its radius is under half the width', () => {
-    const data = TRACKS.monza15 as TrackData;
+    const data = TRACKS.temple as TrackData;
     const pieces = data.pieces.slice();
     pieces[1] = R(0.6, 55);
-    expect(data.width / 2).toBe(0.75);
+    expect(data.width / 2).toBe(1);
     expect(faultOf({ ...data, pieces })).toMatch(/piece 1\b/);
   });
 });
 
 describe('the Monza arcs', () => {
-  for (const id of ['monza15', 'monza20']) {
+  for (const id of ['temple']) {
     it(`${id}: every arc keeps 0.2 tile between its centre and the inner wall`, () => {
       const data = TRACKS[id] as TrackData;
       const arcs = data.pieces.filter((p) => p.kind === 'arc');

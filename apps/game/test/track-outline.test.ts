@@ -92,18 +92,9 @@ describe('outlinePath', () => {
     }
   });
 
-  it('draws the ring differently from the Monza', () => {
-    const [monza15, monza20, ring] = TRACK_IDS.map((id) => outlinePath(id, BOX.width, BOX.height));
-    expect(ring).not.toBe(monza15);
-    expect(ring).not.toBe(monza20);
-  });
-
-  // The two Monzas share one centreline and differ in the width of the road (see tracks.ts), so
-  // their outlines are the same drawing; the picker tells them apart by label, not by shape.
-  it('draws the two Monzas on the same centreline', () => {
-    expect(outlinePath('monza15', BOX.width, BOX.height)).toBe(
-      outlinePath('monza20', BOX.width, BOX.height),
-    );
+  it('draws the ring differently from the Temple of Speed', () => {
+    const [temple, ring] = TRACK_IDS.map((id) => outlinePath(id, BOX.width, BOX.height));
+    expect(ring).not.toBe(temple);
   });
 
   it('scales with the box', () => {

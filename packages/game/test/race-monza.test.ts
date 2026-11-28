@@ -9,7 +9,7 @@ import { buildTrack, point, project, type TrackData } from '../src/modes/race/tr
 import { TRACKS } from '../src/modes/race/tracks';
 
 describe('monza geometry', () => {
-  for (const id of ['monza15', 'monza20']) {
+  for (const id of ['temple']) {
     const data = TRACKS[id] as TrackData;
     const track = buildTrack(data);
     it(`${id}: closes within 0.01 tile, arcs keep 0.2 tile clear of the inner wall`, () => {
@@ -100,7 +100,7 @@ function race(id: string): Race {
 }
 
 describe('twenty bots race three laps', () => {
-  for (const id of ['monza15', 'monza20']) {
+  for (const id of ['temple']) {
     const first = race(id);
     it(`${id}: every car finishes, with a median lap of 28 to 38 seconds`, () => {
       expect(first.finishers).toBe(20);

@@ -18,7 +18,7 @@ function cyclesLobby(): RoomState {
 
 describe('the walls a host can choose', () => {
   it('start as they always were', () => {
-    expect(DEFAULT_ROOM_SETTINGS).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
+    expect(DEFAULT_ROOM_SETTINGS).toEqual({ speed: 8, walls: 'always', track: 'temple' });
     expect(WALL_MODES).toEqual(['always', 'button']);
     expect(createRoomState().settings).toEqual(DEFAULT_ROOM_SETTINGS);
   });
@@ -67,7 +67,7 @@ describe('setWalls', () => {
       { type: 'setWalls', playerId: 'host', walls: 'button' },
     ]);
 
-    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'monza15' });
+    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'temple' });
   });
 
   it('lets the host choose again once the results are in', () => {
@@ -147,7 +147,7 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...legacy, speed: 12 } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 12, walls: 'always', track: 'monza15' });
+    expect(synced.settings).toEqual({ speed: 12, walls: 'always', track: 'temple' });
   });
 
   it('reads as the defaults when it had no speed either', () => {
@@ -164,7 +164,7 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...lobby, settings: before } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'monza15' });
+    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'temple' });
   });
 
   it('keeps settings that were stored', () => {
@@ -189,17 +189,21 @@ describe('a room stored with a track the game no longer has', () => {
     );
   }
 
-  it('reads as the default track in its settings, and a round can still start', () => {
-    const lobby = raceRoom();
-    const stored = { ...lobby, settings: { ...lobby.settings, track: 'gone' } };
+  // 'monza15' is what a dev room stored before the Temple of Speed became one track holds.
+  it.each(['gone', 'monza15'])(
+    'reads %s as the default track, and a round can still start',
+    (id) => {
+      const lobby = raceRoom();
+      const stored = { ...lobby, settings: { ...lobby.settings, track: id } };
 
-    const synced = upgradeStored(stored as unknown as RoomState);
+      const synced = upgradeStored(stored as unknown as RoomState);
 
-    expect(synced.settings.track).toBe('monza15');
-    const started = apply(synced, { type: 'start', playerId: 'host' }, 0, raceConfig);
-    expect(started.state.phase).toBe('countdown');
-    expect(raceOf(started.state).track).toBe('monza15');
-  });
+      expect(synced.settings.track).toBe('temple');
+      const started = apply(synced, { type: 'start', playerId: 'host' }, 0, raceConfig);
+      expect(started.state.phase).toBe('countdown');
+      expect(raceOf(started.state).track).toBe('temple');
+    },
+  );
 
   it('reads a finished race so that its standings can still be built', () => {
     const started = run(raceRoom(), [{ type: 'start', playerId: 'host' }], 0, raceConfig);

@@ -33,48 +33,50 @@ const RING: TrackData = {
   ],
 };
 
-/** Monza-inspired, clockwise, start line facing north. Lengths in tiles, angles in degrees. */
-function monza(id: string, name: string, width: number, gridColumns: number): TrackData {
-  return {
-    id,
-    name,
-    width,
-    gridColumns,
-    start: { x: 0, y: 0, heading: (3 * 4096) / 4 },
-    pieces: [
-      S(2.5),
-      R(1.3, 55),
-      L(1.3, 55),
-      S(0.8),
-      R(4.2, 92), // Curva Grande
-      S(2.6),
-      L(1.3, 45),
-      R(1.3, 45), // Roggia
-      S(1.2),
-      R(1.6, 82), // Lesmo 1
-      S(0.8),
-      R(1.8, 58), // Lesmo 2
-      S(SERRAGLIO),
-      L(6.0, 14),
-      S(0.6),
-      L(1.5, 52),
-      R(1.6, 70),
-      L(1.7, 40), // Ascari
-      S(BACK),
-      R(2.1, 164), // Parabolica
-      CLOSE,
-    ],
-  };
-}
 const SERRAGLIO = 5.2;
 const BACK = 2.95;
 
+/**
+ * Monza-inspired, clockwise, start line facing north. Lengths in tiles, angles in degrees. The
+ * chicanes' radius 1.3 is what caps the width: radius >= half width, so a wider road needs wider
+ * chicanes, not just a bigger number.
+ */
+const TEMPLE: TrackData = {
+  id: 'temple',
+  name: 'Temple of Speed',
+  width: 2,
+  gridColumns: 4,
+  start: { x: 0, y: 0, heading: (3 * 4096) / 4 },
+  pieces: [
+    S(2.5),
+    R(1.3, 55),
+    L(1.3, 55),
+    S(0.8),
+    R(4.2, 92), // Curva Grande
+    S(2.6),
+    L(1.3, 45),
+    R(1.3, 45), // Roggia
+    S(1.2),
+    R(1.6, 82), // Lesmo 1
+    S(0.8),
+    R(1.8, 58), // Lesmo 2
+    S(SERRAGLIO),
+    L(6.0, 14),
+    S(0.6),
+    L(1.5, 52),
+    R(1.6, 70),
+    L(1.7, 40), // Ascari
+    S(BACK),
+    R(2.1, 164), // Parabolica
+    CLOSE,
+  ],
+};
+
 /** The tracks the lobby lists, in its order. */
-export const TRACK_IDS = ['monza15', 'monza20', 'ring'] as const;
+export const TRACK_IDS = ['temple', 'ring'] as const;
 export type TrackId = (typeof TRACK_IDS)[number];
 
 export const TRACKS: Record<string, TrackData> = {
   [RING.id]: RING,
-  monza15: monza('monza15', 'Temple of Speed', 1.5, 3),
-  monza20: monza('monza20', 'Temple of Speed', 2, 4),
+  [TEMPLE.id]: TEMPLE,
 };
