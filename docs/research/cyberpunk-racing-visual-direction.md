@@ -27,14 +27,17 @@ Metal, dpr 2, 20 cars: the owner and 19 bots). The two chase views are what a pl
 four others come from a free camera, set from outside through R3F's store by a throwaway script;
 no game code was touched.
 
-| | |
-|---|---|
-| ![Chase camera in the first bend](images/current-bend-chase.jpg) | ![Chase camera on the verge](images/current-verge-chase.jpg) |
-| **Chase camera, first bend, 4.8 s in.** The pack, dust behind the own car on the verge, sparks in the pack. The upper half is sky, the left half bare grass up to the horizon. | **Chase camera, own car scraping the wall.** The camera trails 1.1 tiles behind. The world beyond the barriers is an untextured plane meeting a daytime HDRI. |
-| ![Aerial view](images/current-aerial.jpg) | ![Horizon view](images/current-horizon.jpg) |
-| **Aerial.** The whole "world": a 10 × 9 tile ring on a 200-tile grass plane. | **From the field.** No architecture, no landmarks, no depth cues. |
-| ![Trackside](images/current-trackside.jpg) | ![Close-up of the cars](images/current-car.jpg) |
-| **At car height.** Barriers are 0.12 tile tall red and white boxes; kerbs flat grey. | **Close-up.** The Kenney Racing Kit car: 1,430 triangles, four flat-coloured materials (`carTire`, `red`, `glass`, `grey`). The body is white-multiplied by the slot colour. |
+The images themselves are not kept in the repository; this is what each one showed.
+
+- **Chase camera, first bend, 4.8 s in.** The pack, dust behind the own car on the verge, sparks in
+  the pack. The upper half is sky, the left half bare grass up to the horizon.
+- **Chase camera, own car scraping the wall.** The camera trails 1.1 tiles behind. The world beyond
+  the barriers is an untextured plane meeting a daytime HDRI.
+- **Aerial.** The whole "world": a 10 × 9 tile ring on a 200-tile grass plane.
+- **From the field.** No architecture, no landmarks, no depth cues.
+- **At car height.** Barriers are 0.12 tile tall red and white boxes; kerbs flat grey.
+- **Close-up.** The Kenney Racing Kit car: 1,430 triangles, four flat-coloured materials (`carTire`,
+  `red`, `glass`, `grey`). The body is white-multiplied by the slot colour.
 
 ### The numbers
 
@@ -252,15 +255,18 @@ A and B stay useful as palettes for other tracks later.
 
 ### Reference images
 
-Freely licensed photographs, used here with attribution. Film and game stills are copyrighted, so
-they are linked, not copied. Collect them in a private moodboard outside the repository.
+Freely licensed photographs on Wikimedia Commons, linked rather than copied: the repository keeps
+no images. Film and game stills are copyrighted anyway; collect them in a private moodboard outside
+the repository.
 
-| | |
-|---|---|
-| ![Gate Tower Building, Osaka](images/ref-gate-tower-osaka.jpg) | ![Multi-level bridge, Shanghai](images/ref-shanghai-interchange.jpg) |
-| **An expressway through a building.** Gate Tower Building, Osaka: the main straight's landmark. Photo: Kimon Berlin, [CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Gate_Tower_Building_(8982737358).jpg). | **An elevated deck at night,** its edge drawn by light, with structures stacked above and below. Shanghai. Photo: public domain, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Multi-level_Bridge_in_Shanghai.jpg). |
-| ![Barbican Estate, London](images/ref-barbican.jpg) | ![Prague astronomical clock](images/ref-prague-orloj.jpg) |
-| **Brutalism at human scale:** concrete, repetition, walkways. Barbican Estate, London. Photo: Julian Herzog, [CC BY 4.0](https://commons.wikimedia.org/wiki/File:Barbican_Estate_City_of_London_2026_08.jpg). | **A mechanism as architecture,** the Syberia idea in the real world: the first corner's landmark. Prague Orloj. Photo: Jorge Láscar, [CC BY 2.0](https://commons.wikimedia.org/wiki/File:Lascar_Old_Town_Hall_(Staromestsk%C3%A1_radnice)_and_Astronomical_Clock_(Orloj)_(4501597341).jpg). |
+- **An expressway through a building.** Gate Tower Building, Osaka: the main straight's landmark.
+  Photo: Kimon Berlin, [CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Gate_Tower_Building_(8982737358).jpg).
+- **An elevated deck at night,** its edge drawn by light, with structures stacked above and below.
+  Shanghai. Photo: public domain, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Multi-level_Bridge_in_Shanghai.jpg).
+- **Brutalism at human scale:** concrete, repetition, walkways. Barbican Estate, London. Photo:
+  Julian Herzog, [CC BY 4.0](https://commons.wikimedia.org/wiki/File:Barbican_Estate_City_of_London_2026_08.jpg).
+- **A mechanism as architecture,** the Syberia idea in the real world: the first corner's landmark.
+  Prague Orloj. Photo: Jorge Láscar, [CC BY 2.0](https://commons.wikimedia.org/wiki/File:Lascar_Old_Town_Hall_(Staromestsk%C3%A1_radnice)_and_Astronomical_Clock_(Orloj)_(4501597341).jpg).
 
 Linked references:
 
@@ -332,8 +338,8 @@ Concept art ──► 3D generation ──► Blender ──► glTF ──► g
 
 1. **Concept.**
    - Generate or paint the target frames by **painting over our own screenshots**, image-to-image
-     from `images/current-bend-chase.jpg`. The style is then judged at the real camera and framing,
-     not in a poster.
+     from a chase-camera frame of the first bend. The style is then judged at the real camera and
+     framing, not in a poster.
    - For each vehicle, make a clean three-quarter view on a neutral background. Add front, side and
      back views where the tool accepts several images. No text, no logos, even lighting.
 2. **Generation.**

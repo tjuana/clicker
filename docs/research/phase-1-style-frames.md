@@ -52,34 +52,14 @@ compositions built from the game's own render.
 
 ## The frames
 
-Every row is one frame of one race, captured on 3 November 2026. "Today" is the game's own render
-of that frame, without the HUD. The six screenshots in the
-[research](cyberpunk-racing-visual-direction.md#1-where-we-are) stay as they were, in
-`images/current-*.jpg`.
+Every frame is from one race, captured on 3 November 2026: the game's own render without the HUD
+("Today"), then the same frame in each of the three variations. The images live outside the
+repository, in the [Brass & Concrete frames artifact](https://claude.ai/artifact/DjWXCoGpqatyVVr6nzB44D),
+a private page shared on request. Three moments, four pictures each:
 
-### The start straight: the gate building ahead
-
-| Today | Brass Sunset |
-|---|---|
-| ![Today, the start straight](images/phase-1/straight-today.jpg) | ![Brass Sunset, the start straight](images/phase-1/straight-brass-sunset.jpg) |
-| **Industrial Night** | **Retro Futurism** |
-| ![Industrial Night, the start straight](images/phase-1/straight-industrial-night.jpg) | ![Retro Futurism, the start straight](images/phase-1/straight-retro-futurism.jpg) |
-
-### The first bend: the clock mechanism
-
-| Today | Brass Sunset |
-|---|---|
-| ![Today, the first bend](images/phase-1/bend-today.jpg) | ![Brass Sunset, the first bend](images/phase-1/bend-brass-sunset.jpg) |
-| **Industrial Night** | **Retro Futurism** |
-| ![Industrial Night, the first bend](images/phase-1/bend-industrial-night.jpg) | ![Retro Futurism, the first bend](images/phase-1/bend-retro-futurism.jpg) |
-
-### The exit: the clock and the monorail, the own car on the verge
-
-| Today | Brass Sunset |
-|---|---|
-| ![Today, the exit](images/phase-1/exit-today.jpg) | ![Brass Sunset, the exit](images/phase-1/exit-brass-sunset.jpg) |
-| **Industrial Night** | **Retro Futurism** |
-| ![Industrial Night, the exit](images/phase-1/exit-industrial-night.jpg) | ![Retro Futurism, the exit](images/phase-1/exit-retro-futurism.jpg) |
+- **The start straight,** the gate building ahead.
+- **The first bend,** the clock mechanism.
+- **The exit,** the clock and the monorail, the own car on the verge.
 
 ## The three variations
 
