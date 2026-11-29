@@ -168,3 +168,36 @@ describe('a stored room', () => {
     expect(raceOf(upgradeStored(stored)).handling).toBe('classic');
   });
 });
+
+describe('the handling picked is the handling raced', () => {
+  /** A room with the host's car holding the gas for a second of steps, raced under `handling`. */
+  function hostAfterGas(handling: 'classic' | 'grip') {
+    let state = run(raceLobby(), [
+      { type: 'setHandling', playerId: 'host', handling },
+      { type: 'start', playerId: 'host' },
+    ]);
+    const goAt = state.round?.goAt ?? 0;
+    state = apply(state, { type: 'tick' }, goAt, RACE).state;
+    state = apply(
+      state,
+      { type: 'input', playerId: 'host', input: { type: 'keys', mask: 1 } },
+      goAt,
+      RACE,
+    ).state;
+    for (let i = 1; i <= 30; i += 1) state = apply(state, { type: 'step' }, goAt + i, RACE).state;
+    return raceOf(state).cars.find((car) => car.publicId === '1');
+  }
+
+  it('lets a grip car carry a velocity of its own', () => {
+    const car = hostAfterGas('grip');
+    expect(car?.speed).toBeGreaterThan(0);
+    expect(Math.abs(car?.vx ?? 0) + Math.abs(car?.vy ?? 0)).toBeGreaterThan(0);
+  });
+
+  it('keeps a classic car free of one', () => {
+    const car = hostAfterGas('classic');
+    expect(car?.speed).toBeGreaterThan(0);
+    expect(car?.vx).toBe(0);
+    expect(car?.vy).toBe(0);
+  });
+});
