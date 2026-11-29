@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addPlayer, createCyclesState, startRound, step } from '../src/modes/cycles';
 import { CYCLES_CONFIG, DEFAULT_ROOM_SETTINGS } from '../src/modes/cycles/config';
-import { raceMode } from '../src/modes/race';
+import { HANDLINGS, raceMode } from '../src/modes/race';
 import { apply } from '../src/room/apply';
 import { nextDeadline } from '../src/room/deadline';
 import { abortRound, syncConnections } from '../src/room/recovery';
@@ -175,31 +175,25 @@ describe('the rules at runtime', () => {
     ).not.toThrow();
   });
 
-  it('plays a race of bots and a person, bumps and finishes included, without the clock or the dice', () => {
-    expect(() =>
-      sealed(() => {
-        const settings = config();
-        let state = raceMode.create(3);
-        for (let i = 0; i < 6; i += 1) {
-          state = raceMode.addPlayer(state, String(i), i > 0, 0, settings, DEFAULT_ROOM_SETTINGS);
-        }
-        state = raceMode.startRound(state, 0, settings, DEFAULT_ROOM_SETTINGS);
-        state = raceMode.applyInput(
-          state,
-          '0',
-          { type: 'keys', mask: 1 },
-          0,
-          settings,
-          DEFAULT_ROOM_SETTINGS,
-        );
-        for (let tick = 0; tick < 600; tick += 1) {
-          state = (raceMode.step as NonNullable<typeof raceMode.step>)(
-            state,
-            DEFAULT_ROOM_SETTINGS,
-          ).state;
-        }
-        raceMode.finish(state, {});
-      }),
-    ).not.toThrow();
-  });
+  it.each(HANDLINGS)(
+    'plays a %s race of bots and a person, bumps and finishes included, without the clock or the dice',
+    (handling) => {
+      const room = { ...DEFAULT_ROOM_SETTINGS, handling };
+      expect(() =>
+        sealed(() => {
+          const settings = config();
+          let state = raceMode.create(3);
+          for (let i = 0; i < 6; i += 1) {
+            state = raceMode.addPlayer(state, String(i), i > 0, 0, settings, room);
+          }
+          state = raceMode.startRound(state, 0, settings, room);
+          state = raceMode.applyInput(state, '0', { type: 'keys', mask: 1 }, 0, settings, room);
+          for (let tick = 0; tick < 600; tick += 1) {
+            state = (raceMode.step as NonNullable<typeof raceMode.step>)(state, room).state;
+          }
+          raceMode.finish(state, {});
+        }),
+      ).not.toThrow();
+    },
+  );
 });
