@@ -139,10 +139,12 @@ function gripWall(car: Car, track: Track, config: RaceConfig): boolean {
   }
   // A glancing hit turns the nose a part of the way to the direction the car is sliding along the
   // wall; a head-on one, which slides nowhere, turns nothing, and a nose already clear of the
-  // wall is left alone.
+  // wall is left alone. Only when the car slides the way its nose points along the wall: one
+  // sliding backwards would have its nose swung right round.
   const slide = (car.vx * tx + car.vy * ty) / (ONE * g.scale);
   const into = cos(car.heading) * mx + sin(car.heading) * my < 0;
-  if (into && Math.abs(slide) >= g.alignSpeed && g.wallAlign > 0) {
+  const forward = slide * (cos(car.heading) * tx + sin(car.heading) * ty) > 0;
+  if (into && forward && Math.abs(slide) >= g.alignSpeed && g.wallAlign > 0) {
     const goal = slide > 0 ? tangent : tangent + TURN / 2;
     const diff = ((goal - car.heading + TURN / 2) & (TURN - 1)) - TURN / 2;
     car.heading = (car.heading + Math.trunc((diff * g.wallAlign) / 100)) & (TURN - 1);

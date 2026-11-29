@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { binCars } from '../src/modes/race/bins';
 import { decide } from '../src/modes/race/bot';
-import { GRIP_RACE } from '../src/modes/race/config';
+import { BRAKE, GAS, LEFT, RIGHT } from '../src/modes/race/car';
+import { GRIP_RACE, type RaceConfig } from '../src/modes/race/config';
 import { drive } from '../src/modes/race/drive';
 import { TURN } from '../src/modes/race/fixed';
 import { newCar } from '../src/modes/race/state';
@@ -71,4 +72,53 @@ describe('a grip bot at a wall', () => {
       expect(stuck).toEqual([]);
     }, 120000);
   }
+});
+
+/**
+ * A wall turns a glancing car's nose along it, but never round: a car that slides backwards along
+ * the wall (reversing off it with the wheel held) must not have its nose swung the other way.
+ * Compared with the same run with the alignment switched off, the nose may differ by a little,
+ * never by more than a right angle.
+ */
+describe('the wall and a reversing grip car', () => {
+  const NO_ALIGN: RaceConfig = { ...G, grip: { ...G.grip, wallAlign: 0 } };
+  const track = buildTrack(TRACKS.temple as never);
+
+  function endingNose(piece: number, side: number, into: number, wheel: number, cfg: RaceConfig) {
+    const length = (track.pieces[piece] as { length: number }).length;
+    const at = point(
+      track,
+      piece,
+      Math.trunc(length / 2),
+      side * (track.wall - cfg.radius - cfg.reach),
+    );
+    const car = newCar(0, 'c', false);
+    Object.assign(car, {
+      x: at.x,
+      y: at.y,
+      heading: (at.heading + side * into) & (TURN - 1),
+      piece,
+      keys: GAS,
+    });
+    for (let k = 0; k < FPS; k += 1) drive(car, track, cfg);
+    car.keys = BRAKE | wheel;
+    for (let k = 0; k < 2 * FPS; k += 1) drive(car, track, cfg);
+    return car.heading;
+  }
+
+  it('never ends with the nose more than a right angle from where it ends without alignment', () => {
+    const swung: string[] = [];
+    for (let piece = 0; piece < track.pieces.length; piece += 1) {
+      for (const side of [1, -1]) {
+        for (const into of [171, 341, 512, 683]) {
+          for (const wheel of [LEFT, RIGHT]) {
+            const a = endingNose(piece, side, into, wheel, G);
+            const b = endingNose(piece, side, into, wheel, NO_ALIGN);
+            if (Math.abs(wrap(a - b)) > TURN / 4) swung.push(`p${piece} s${side} ${into} ${wheel}`);
+          }
+        }
+      }
+    }
+    expect(swung).toEqual([]);
+  });
 });
