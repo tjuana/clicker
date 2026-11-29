@@ -48,7 +48,7 @@ interface Engine {
   ctx: AudioContext;
   master: GainNode;
   noise: AudioBuffer;
-  /** The engine recording once decoded; null until then, and for good if it could not be loaded. */
+  /** The engine recording once decoded; null until then, and after a failed load until a retry. */
   motor: AudioBuffer | null;
   /** A fetch is under way: taps while it runs must not start a second one. */
   loading: boolean;
@@ -182,7 +182,10 @@ function makeBand({ ctx, master }: Engine): Band {
   return { bus, bassOscs, bassAmp, bassCut: cut.frequency, pad };
 }
 
-/** Fetched and decoded once per page. A failure is logged and leaves the engine silent until the next unlock. */
+/**
+ * Fetched and decoded once per page. A failure is logged and leaves the engine silent until the
+ * next unlock tries again.
+ */
 function loadMotor(engine: Engine): void {
   engine.loading = true;
   fetch('/audio/engine-mini.wav')

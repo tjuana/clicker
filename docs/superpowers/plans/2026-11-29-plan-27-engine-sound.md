@@ -64,3 +64,36 @@ The bench's mapping, which this plan ships:
 - [ ] `pnpm check`, `pnpm typecheck`, `pnpm test`, the e2e suite.
 - [ ] Opus review (`review-and-merge`); merge `--no-ff`; the owner listens in a real race before
   it is pushed.
+
+---
+
+## Where reality changed the plan
+
+- **No store held the keys.** The held mask lived in a ref inside the race screen. Task 2 first
+  added a zustand store fed from `net.ts`; the review showed it outlived the race (below), so the
+  sound now takes a getter from the race screen, which owns the keys.
+- **`--` before vite's flags** made it ignore them and fall back to port 5174; the browser check
+  runs `pnpm exec vite dev --port 5199 --strictPort` from `apps/game`.
+- **`LEVEL.engine` is 0.25,** set by arithmetic against the old engine's loudness (about 0.03 RMS
+  either way); the owner's ear sets the final number.
+
+## What the review found
+
+An Opus review found the WebAudio lifecycle sound (one source per start, stopped once, nothing
+built per frame), the file served in production like the race's models (`run_worker_first` covers
+only `/parties/*`), and every test able to fail (seven mutants of `engineVoice`, all caught).
+
+1. **The gas outlived the race.** Leaving a race with the gas held (the browser's Back) closed the
+   connection in the parent's cleanup before the race screen's cleanup sent mask 0, so the store
+   stayed on gas and the next race's engine idled bright and loud. Reproduced with the repo's React
+   on the same parent/child effect structure. Fixed by dropping the store: the sound reads the
+   race screen's own keys, which go with the screen.
+2. **One failed fetch silenced the engine for the page.** Plausible on a phone with a bad
+   connection at the first tap; not reproduced. Fixed: every unlock tries again while the
+   recording is missing and no load is under way.
+3. **`engineVoice(NaN)` returned a NaN rate,** which `setTargetAtTime` rejects every frame. Shown
+   red by a test; a NaN speed now idles.
+
+Recorded, not changed: reversing under power plays the off-gas voice (for the owner's ear); the
+82 KB file is fetched on the first unlock in every mode.
+
