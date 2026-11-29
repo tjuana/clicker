@@ -1,5 +1,7 @@
 import {
   buildTrack,
+  HANDLINGS,
+  type Handling,
   SPEEDS,
   TILE,
   TRACK_IDS,
@@ -24,6 +26,7 @@ export interface RoomSettings {
   setSpeed: (speed: Speed) => void;
   setWalls: (walls: Walls) => void;
   setTrack: (track: TrackId) => void;
+  setHandling: (handling: Handling) => void;
   addBot: () => void;
   removeBot: () => void;
 }
@@ -55,6 +58,18 @@ const TRACK_OPTIONS = TRACK_IDS.map((value) => {
     ),
   };
 });
+
+const HANDLING_OPTIONS = HANDLINGS.map((value) => ({
+  value,
+  label: (
+    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+      <span>{strings.handlings[value].name}</span>
+      <span style={{ opacity: 0.75, fontSize: 13, fontWeight: 400 }}>
+        {strings.handlings[value].hint}
+      </span>
+    </span>
+  ),
+}));
 
 /** The label above a group of controls, in the same muted voice as the player list's. */
 function Setting({
@@ -91,6 +106,7 @@ export function HostSettings({
   const speed = snapshot?.mode === 'cycles' ? snapshot.data.speed : null;
   const walls = snapshot?.mode === 'cycles' ? snapshot.data.walls : null;
   const track = snapshot?.mode === 'race' ? snapshot.data.track : null;
+  const handling = snapshot?.mode === 'race' ? snapshot.data.handling : null;
   const bots = snapshot?.players.filter((player) => player.bot).length ?? 0;
 
   const botsRow = (
@@ -145,6 +161,14 @@ export function HostSettings({
               options={TRACK_OPTIONS}
               value={track as TrackId}
               onChoose={settings.setTrack}
+            />
+          </Setting>
+          <Setting label={strings.handlingLabel}>
+            <Choice
+              testId="handling"
+              options={HANDLING_OPTIONS}
+              value={handling as Handling}
+              onChoose={settings.setHandling}
             />
           </Setting>
           {botsRow}

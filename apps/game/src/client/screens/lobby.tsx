@@ -96,7 +96,9 @@ export function Lobby({
           {speed === null
             ? ''
             : ` \u00b7 ${strings.speeds[speed]} (${speed} ${strings.cellsPerSecond})`}
-          {snapshot?.mode === 'race' ? ` \u00b7 ${TRACKS[snapshot.data.track]?.name ?? ''}` : ''}
+          {snapshot?.mode === 'race'
+            ? ` \u00b7 ${TRACKS[snapshot.data.track]?.name ?? ''} \u00b7 ${strings.handlings[snapshot.data.handling].name}`
+            : ''}
           {walls === 'button' ? ` \u00b7 ${strings.wallsSummary}` : ''}
         </p>
       )}

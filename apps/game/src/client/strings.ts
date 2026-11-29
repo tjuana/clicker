@@ -96,6 +96,11 @@ export const strings = {
   wallsLabel: 'Walls',
   walls: { always: 'Always', button: 'On a key' },
   trackLabel: 'Track',
+  handlingLabel: 'Handling',
+  handlings: {
+    classic: { name: 'Classic', hint: 'as before' },
+    grip: { name: 'Grip', hint: 'momentum, slides, a wheel that turns' },
+  },
   tiles: 'tiles',
   wallsSummary: 'walls on a key',
   botsLabel: 'Bots',
