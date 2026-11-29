@@ -1,8 +1,9 @@
+import { engineVoice } from './engine-voice';
 import { type Note, notesIn } from './score';
 
 /**
- * Plays what `score.ts` says and the effects of the arena, all synthesised: no files, no
- * libraries. There is nothing to unit-test here that the score does not already pin down; it is
+ * Plays what `score.ts` says and the effects of the arena, synthesised, except the race car's
+ * engine, which is one recorded loop (`public/audio/engine-mini.wav`, CC0). There is nothing to unit-test here that the score does not already pin down; it is
  * listened to, and checked in a browser only for errors.
  */
 
@@ -29,7 +30,10 @@ const LEVEL = {
   blip: 0.1,
   sweep: 0.1,
   crash: 0.35,
-  engine: 0.1,
+  // The recording is normalised to about 0.12 RMS, where the old two saws through a low-pass sat
+  // near 0.03: 0.25 of the recording lands the engine at roughly the old one's loudness (about
+  // 0.03 RMS before master) against the music and effects. Tuned by arithmetic, then by ear.
+  engine: 0.25,
   chord: 0.07,
   thud: 0.3,
 };
@@ -43,6 +47,8 @@ interface Engine {
   ctx: AudioContext;
   master: GainNode;
   noise: AudioBuffer;
+  /** The engine recording once decoded; null until then, and for good if it could not be loaded. */
+  motor: AudioBuffer | null;
 }
 
 /** The music's voices for one round, built once and fed notes: only the one-shots are new per note. */
@@ -86,11 +92,12 @@ export interface Synth {
   sweep: (delay: number) => void;
   crash: (delay: number) => void;
   /**
-   * The race car's engine: one voice that is re-pitched, never a new oscillator per frame. `speed`
-   * is 0…1 of the top speed and is meant to be called every frame; it does nothing until the
-   * context runs, and starts the voice on the first call after that.
+   * The race car's engine: one looping recording that is re-pitched, never a new source per frame.
+   * `speed` is 0…1 of the top speed and `gas` whether the pedal is held; meant to be called every
+   * frame. It does nothing until the context runs and the recording is decoded, and starts the
+   * voice on the first call after that.
    */
-  engine: (speed: number) => void;
+  engine: (speed: number, gas: boolean) => void;
   /** Lets the engine go quiet (a finished car, a hidden tab, the end of the race). */
   engineOff: () => void;
   /** A lap, a finish and a bump, put back by `delay` seconds like the other answers. */
@@ -99,9 +106,9 @@ export interface Synth {
   thud: (delay: number) => void;
 }
 
-/** The engine's voice: two saws a few cents apart through a low-pass that opens with speed. */
+/** The engine's voice: the looping recording through a gain and a low-pass, both set by `engineVoice`. */
 interface Hum {
-  oscs: OscillatorNode[];
+  source: AudioBufferSourceNode;
   amp: GainNode;
   cut: BiquadFilterNode;
 }
@@ -140,7 +147,7 @@ function makeEngine(): Engine {
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
-  return { ctx, master, noise };
+  return { ctx, master, noise, motor: null };
 }
 
 function makeBand({ ctx, master }: Engine): Band {
@@ -170,6 +177,22 @@ function makeBand({ ctx, master }: Engine): Band {
   pad.connect(bus);
 
   return { bus, bassOscs, bassAmp, bassCut: cut.frequency, pad };
+}
+
+/** Fetched and decoded once per page. A failure is logged once and leaves the engine silent. */
+function loadMotor(engine: Engine): void {
+  fetch('/audio/engine-mini.wav')
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((bytes) => engine.ctx.decodeAudioData(bytes))
+    .then((buffer) => {
+      engine.motor = buffer;
+    })
+    .catch((error: unknown) => {
+      console.warn('The engine recording could not be loaded; the car stays silent.', error);
+    });
 }
 
 export function createSynth(): Synth {
@@ -260,7 +283,7 @@ export function createSynth(): Synth {
     const gone = hum;
     hum = null;
     gone.amp.gain.setTargetAtTime(0, currentTime, 0.05);
-    for (const osc of gone.oscs) osc.stop(currentTime + 0.5);
+    gone.source.stop(currentTime + 0.5);
   }
 
   return {
@@ -273,6 +296,7 @@ export function createSynth(): Synth {
           return;
         }
         engine.master.gain.value = level();
+        loadMotor(engine);
       }
       if (engine.ctx.state !== 'running') engine.ctx.resume().catch(() => {});
     },
@@ -291,31 +315,28 @@ export function createSynth(): Synth {
 
     stop,
 
-    engine: (speed) => {
-      if (engine === null || engine.ctx.state !== 'running') return;
-      const { ctx, master } = engine;
+    engine: (speed, gas) => {
+      if (engine === null || engine.motor === null || engine.ctx.state !== 'running') return;
+      const { ctx, master, motor } = engine;
       if (hum === null) {
         const cut = ctx.createBiquadFilter();
         cut.type = 'lowpass';
-        cut.Q.value = 2;
         const amp = ctx.createGain();
         amp.gain.value = 0;
-        amp.connect(cut).connect(master);
-        const oscs = [-9, 9].map((detune) => {
-          const osc = ctx.createOscillator();
-          osc.type = 'sawtooth';
-          osc.detune.value = detune;
-          osc.connect(amp);
-          osc.start();
-          return osc;
-        });
-        hum = { oscs, amp, cut };
+        // A source plays once, so every start after an `engineOff` is a new one.
+        const source = ctx.createBufferSource();
+        source.buffer = motor;
+        source.loop = true;
+        source.connect(cut).connect(amp).connect(master);
+        source.start();
+        hum = { source, amp, cut };
       }
       // A short time constant: each frame moves the target and the glide hides the steps.
       const now = ctx.currentTime;
-      for (const osc of hum.oscs) osc.frequency.setTargetAtTime(48 + speed * 110, now, 0.06);
-      hum.cut.frequency.setTargetAtTime(260 + speed * 1100, now, 0.06);
-      hum.amp.gain.setTargetAtTime(LEVEL.engine * (0.4 + 0.6 * speed), now, 0.06);
+      const voice = engineVoice(speed, gas);
+      hum.source.playbackRate.setTargetAtTime(voice.rate, now, 0.06);
+      hum.cut.frequency.setTargetAtTime(voice.cutoff, now, 0.06);
+      hum.amp.gain.setTargetAtTime(LEVEL.engine * voice.gain, now, 0.06);
     },
 
     engineOff,

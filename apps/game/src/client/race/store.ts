@@ -22,6 +22,12 @@ const EMPTY: RaceStore = { model: null, timeline: null, askedAt: null };
 
 export const useRace = create<RaceStore>(() => EMPTY);
 
+/**
+ * The mask the player holds, for the sound: the engine is brighter on the gas. A store so the frame
+ * loop reads it with `getState()` and no React render is spent on it.
+ */
+export const useHeld = create<{ mask: number }>(() => ({ mask: 0 }));
+
 export function clearRace(): void {
   useRace.setState(EMPTY);
 }

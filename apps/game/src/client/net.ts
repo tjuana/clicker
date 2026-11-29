@@ -3,7 +3,7 @@ import PartySocket from 'partysocket';
 import { turnSent } from './cycles/latency-store';
 import { clearCycles, feedCycles, followPhase } from './cycles/store';
 import { createHeldKeys } from './race/held-keys';
-import { clearRace, feedRace, followRacePhase } from './race/store';
+import { clearRace, feedRace, followRacePhase, useHeld } from './race/store';
 import { hostKeyFor, playerId } from './room-link';
 import { useClient } from './store';
 
@@ -113,7 +113,10 @@ export function connect(roomId: string, name: string): Connection {
     },
     boost: () => command({ type: 'input', input: { type: 'boost' } }),
     wall: (on) => command({ type: 'input', input: { type: 'wall', on } }),
-    keys: (mask) => held.set(mask),
+    keys: (mask) => {
+      useHeld.setState({ mask });
+      held.set(mask);
+    },
     setMode: (mode) => command({ type: 'setMode', mode }),
     setSpeed: (speed) => command({ type: 'setSpeed', speed }),
     setWalls: (walls) => command({ type: 'setWalls', walls }),
