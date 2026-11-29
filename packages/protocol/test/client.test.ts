@@ -160,6 +160,10 @@ describe('parseClientMessage', () => {
     }
   });
 
+  it('is on version 6: the race lobby data gained handling', () => {
+    expect(PROTOCOL_VERSION).toBe(6);
+  });
+
   it('rejects a message with a mismatched protocol version', () => {
     const raw = encode({ v: PROTOCOL_VERSION + 1, type: 'start' });
 
@@ -204,6 +208,8 @@ describe('parseClientMessage', () => {
     { type: 'setTrack', track: 'temple' },
     { type: 'setTrack', track: 'ring' },
     { type: 'setTrack', track: 'ring' },
+    { type: 'setHandling', handling: 'classic' },
+    { type: 'setHandling', handling: 'grip' },
     { type: 'addBot' },
     { type: 'removeBot' },
     { type: 'resync' },
@@ -241,6 +247,10 @@ describe('parseClientMessage', () => {
     ['a track as a number', { type: 'setTrack', track: 1 }],
     ['a setTrack without a track', { type: 'setTrack' }],
     ['an extra field in setTrack', { type: 'setTrack', track: 'ring', laps: 3 }],
+    ['a handling that does not exist', { type: 'setHandling', handling: 'drift' }],
+    ['a handling as a number', { type: 'setHandling', handling: 1 }],
+    ['a setHandling without a handling', { type: 'setHandling' }],
+    ['an extra field in setHandling', { type: 'setHandling', handling: 'grip', laps: 3 }],
     ['an extra field in setSpeed', { type: 'setSpeed', speed: 8, mode: 'cycles' }],
     ['an extra field in a boost', { type: 'input', input: { type: 'boost', power: 9 } }],
     ['a wall input without a state', { type: 'input', input: { type: 'wall' } }],

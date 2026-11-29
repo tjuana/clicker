@@ -1,5 +1,6 @@
 import { modeFor } from '../modes';
 import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config';
+import { HANDLINGS } from '../modes/race/config';
 import type { RaceState } from '../modes/race/state';
 import { TRACK_IDS, TRACKS } from '../modes/race/tracks';
 import type { Player, RoomState } from './state';
@@ -46,6 +47,9 @@ export function upgradeStored(state: RoomState): RoomState {
   if (!(TRACK_IDS as readonly string[]).includes(settings.track)) {
     settings.track = DEFAULT_ROOM_SETTINGS.track;
   }
+  if (!(HANDLINGS as readonly string[]).includes(settings.handling)) {
+    settings.handling = DEFAULT_ROOM_SETTINGS.handling;
+  }
   let modeState = state.modeState;
   if (state.mode === 'race') {
     const race = modeState as RaceState;
@@ -53,6 +57,10 @@ export function upgradeStored(state: RoomState): RoomState {
     // round that has not started rebuilds its grid on the next start.
     if (TRACKS[race.track] === undefined) {
       modeState = { ...race, track: DEFAULT_ROOM_SETTINGS.track };
+    }
+    // A race stored before the handling existed was run by the classic physics.
+    if (!(HANDLINGS as readonly string[]).includes(race.handling)) {
+      modeState = { ...modeState, handling: DEFAULT_ROOM_SETTINGS.handling } as RaceState;
     }
   }
   return { ...state, players, settings, modeState };

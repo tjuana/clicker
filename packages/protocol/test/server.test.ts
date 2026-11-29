@@ -248,7 +248,7 @@ describe('toSnapshot of a light-cycle room', () => {
     const { state } = cyclesRoom(1, 2);
     const chosen = {
       ...state,
-      settings: { speed: 16, walls: 'always', track: 'temple' },
+      settings: { speed: 16, walls: 'always', track: 'temple', handling: 'classic' },
     } as const;
 
     expect(toSnapshot(chosen, 0).data).toMatchObject({ speed: 16 });
@@ -256,7 +256,10 @@ describe('toSnapshot of a light-cycle room', () => {
 
   it('tells the clients how the host wants the walls laid', () => {
     const { state } = cyclesRoom(1, 2);
-    const chosen = { ...state, settings: { speed: 8, walls: 'button', track: 'temple' } } as const;
+    const chosen = {
+      ...state,
+      settings: { speed: 8, walls: 'button', track: 'temple', handling: 'classic' },
+    } as const;
 
     const snapshot = toSnapshot(chosen, 0);
 
@@ -343,7 +346,10 @@ describe('toFull', () => {
 
     expect(cyclesFull(state)?.tickMs).toBe(125);
     expect(
-      cyclesFull({ ...state, settings: { speed: 16, walls: 'always', track: 'temple' } })?.tickMs,
+      cyclesFull({
+        ...state,
+        settings: { speed: 16, walls: 'always', track: 'temple', handling: 'classic' },
+      })?.tickMs,
     ).toBe(62.5);
   });
 

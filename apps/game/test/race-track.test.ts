@@ -83,3 +83,47 @@ describe('the track of a race room', () => {
     expect((await storedState(roomId))?.settings).toMatchObject({ track: 'temple' });
   });
 });
+
+/** The snapshot where the race lobby reads `handling`. */
+const handled = (client: Client, handling: string) =>
+  client.waitFor(
+    (message): message is Snapshot =>
+      isSnapshot(message) && message.mode === 'race' && message.data.handling === handling,
+  );
+
+describe('the handling of a race room', () => {
+  it('is classic until the host says otherwise', async () => {
+    const host = await raceLobby(generateId());
+
+    await handled(host, 'classic');
+  });
+
+  it('follows the host, reaches every client and is stored with the room', async () => {
+    const roomId = generateId();
+    const host = await raceLobby(roomId);
+    const guest = await connect(roomId);
+    guest.send({ type: 'join', playerId: generateId(), name: 'Боря' });
+    await guest.waitFor(isWelcome);
+
+    host.send({ type: 'setHandling', handling: 'grip' });
+
+    await handled(host, 'grip');
+    await handled(guest, 'grip');
+    await vi.waitFor(async () =>
+      expect((await storedState(roomId))?.settings).toMatchObject({ handling: 'grip' }),
+    );
+  });
+
+  it('answers not_host to a guest and leaves the handling alone', async () => {
+    const roomId = generateId();
+    await raceLobby(roomId);
+    const guest = await connect(roomId);
+    guest.send({ type: 'join', playerId: generateId(), name: 'Боря' });
+    await guest.waitFor(isWelcome);
+
+    guest.send({ type: 'setHandling', handling: 'grip' });
+
+    expect((await guest.waitFor(isError)).code).toBe('not_host');
+    expect((await storedState(roomId))?.settings).toMatchObject({ handling: 'classic' });
+  });
+});

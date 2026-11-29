@@ -49,7 +49,12 @@ describe('the track a host can choose', () => {
       { type: 'setTrack', playerId: 'host', track: 'ring' },
     ]);
 
-    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'ring' });
+    expect(state.settings).toEqual({
+      speed: 16,
+      walls: 'button',
+      track: 'ring',
+      handling: 'classic',
+    });
   });
 
   it('refuses a guest', () => {

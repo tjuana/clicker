@@ -4,6 +4,9 @@ import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import { GRIP_RACE, RACE, type RaceConfig } from './config';
 import { FLYING } from './flight';
+
+export { HANDLINGS, type Handling } from './config';
+
 import { gridSpot, over, raceOrder, raceResults, startRace, stepRace } from './race';
 import { emptyRace, newCar, type RaceChanges, type RaceState } from './state';
 import { buildTrack, type Track, walk } from './track';
@@ -100,13 +103,13 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
   // Slots are given here, in the room's order of the public ids, and not when a player joins: the
   // grid, the bots' pace and every tie-break follow the slot, and none of them may depend on
   // who happened to connect first.
-  // The track is the room's setting, read here and nowhere else: a lobby may change it any time
+  // The track and the handling are the room's settings, read here and nowhere else: a lobby may change it any time
   // before the round, and the cars are put on the grid of the track the round is raced on.
   startRound: (state, _goAt, _config, settings) => {
     const cars = [...state.cars]
       .sort((a, b) => comparePublicIds(a.publicId, b.publicId))
       .map((car, slot) => ({ ...car, slot }));
-    const chosen = { ...state, track: settings.track };
+    const chosen = { ...state, track: settings.track, handling: settings.handling };
     return startRace(withCars(chosen, cars), trackOf(chosen), configOf(chosen));
   },
   applyInput: (state, publicId, input) => {

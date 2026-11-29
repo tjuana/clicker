@@ -184,6 +184,12 @@ export class Room extends Server<Env> {
           connection,
         );
         return;
+      case 'setHandling':
+        await this.#run(
+          { type: 'setHandling', playerId: session.playerId, handling: incoming.handling },
+          connection,
+        );
+        return;
       case 'setWalls':
         await this.#run(
           { type: 'setWalls', playerId: session.playerId, walls: incoming.walls },

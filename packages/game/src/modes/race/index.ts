@@ -1,5 +1,5 @@
 export { BRAKE, GAS, LEFT, onField, RIGHT } from './car';
-export { RACE, type RaceConfig } from './config';
+export { HANDLINGS, type Handling, RACE, type RaceConfig } from './config';
 export { TILE, TURN } from './fixed';
 export {
   AT_WALL,

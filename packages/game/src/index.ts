@@ -32,6 +32,8 @@ export {
   carsInOrder,
   FINISHED,
   GAS,
+  HANDLINGS,
+  type Handling,
   LEFT,
   ON_GRASS,
   onField,

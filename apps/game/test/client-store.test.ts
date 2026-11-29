@@ -90,6 +90,7 @@ describe('a snapshot of the ring race', () => {
       notice: null,
       data: {
         track: 'temple',
+        handling: 'classic',
         tickMs: 1000 / 30,
         results: [
           {

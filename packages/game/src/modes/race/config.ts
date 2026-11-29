@@ -49,6 +49,10 @@ export interface BotConfig {
   backIn: number;
 }
 
+/** The two car physics a host can choose for a race. */
+export const HANDLINGS = ['classic', 'grip'] as const;
+export type Handling = (typeof HANDLINGS)[number];
+
 /** The tyre model's numbers (`handling: 'grip'`); distances in units, speeds in units a tick. */
 export interface GripConfig {
   /** Velocity is stored ×16: the grip and the drag work in fractions of a unit a tick. */
@@ -61,7 +65,7 @@ export interface GripConfig {
   lockShrink: number;
   /** Wheel steps a tick towards the held side, or back to centre when none is held. */
   steerRate: number;
-  /** Lateral velocity the tyres remove a tick on the road, and on grass. */
+  /** Lateral velocity, in whole units, the tyres remove a tick on the road, and on grass. */
   gripRoad: number;
   gripGrass: number;
   /** Top speed on grass under `grip`. */
@@ -85,7 +89,7 @@ export interface GripConfig {
 export interface RaceConfig {
   bot: BotConfig;
   /** `classic`: the nose is the direction of travel. `grip`: a velocity of its own, a bicycle on tyres. */
-  handling: 'classic' | 'grip';
+  handling: Handling;
   grip: GripConfig;
   /** The race's own pace: the one place that says 30 Hz. The room's tick length follows it. */
   ticksPerSecond: number;
@@ -155,9 +159,9 @@ export const RACE: RaceConfig = {
     lockShrink: 55,
     // 40 steps a tick: the wheel takes about six ticks to cross from lock to lock, not one.
     steerRate: 40,
-    // 8 (of 16ths) a tick on the road: the tyres hold a bend until the lock at speed asks too much.
+    // 8 whole units a tick on the road (grip.ts scales it by `scale`): the tyres hold a bend until the lock at speed asks too much.
     gripRoad: 8,
-    // 3 on grass, a third of the road's: the verge is a place to slide, not to race.
+    // 3 whole units on grass, a third of the road's: the verge is a place to slide, not to race.
     gripGrass: 3,
     // Grass top speed, the classic figure: the surface rule stays the same.
     grassTop: 82,

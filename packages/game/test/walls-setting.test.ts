@@ -18,7 +18,12 @@ function cyclesLobby(): RoomState {
 
 describe('the walls a host can choose', () => {
   it('start as they always were', () => {
-    expect(DEFAULT_ROOM_SETTINGS).toEqual({ speed: 8, walls: 'always', track: 'temple' });
+    expect(DEFAULT_ROOM_SETTINGS).toEqual({
+      speed: 8,
+      walls: 'always',
+      track: 'temple',
+      handling: 'classic',
+    });
     expect(WALL_MODES).toEqual(['always', 'button']);
     expect(createRoomState().settings).toEqual(DEFAULT_ROOM_SETTINGS);
   });
@@ -67,7 +72,12 @@ describe('setWalls', () => {
       { type: 'setWalls', playerId: 'host', walls: 'button' },
     ]);
 
-    expect(state.settings).toEqual({ speed: 16, walls: 'button', track: 'temple' });
+    expect(state.settings).toEqual({
+      speed: 16,
+      walls: 'button',
+      track: 'temple',
+      handling: 'classic',
+    });
   });
 
   it('lets the host choose again once the results are in', () => {
@@ -147,7 +157,12 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...legacy, speed: 12 } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 12, walls: 'always', track: 'temple' });
+    expect(synced.settings).toEqual({
+      speed: 12,
+      walls: 'always',
+      track: 'temple',
+      handling: 'classic',
+    });
   });
 
   it('reads as the defaults when it had no speed either', () => {
@@ -164,7 +179,12 @@ describe('a room stored before the walls existed', () => {
 
     const synced = upgradeStored({ ...lobby, settings: before } as unknown as RoomState);
 
-    expect(synced.settings).toEqual({ speed: 8, walls: 'always', track: 'temple' });
+    expect(synced.settings).toEqual({
+      speed: 8,
+      walls: 'always',
+      track: 'temple',
+      handling: 'classic',
+    });
   });
 
   it('keeps settings that were stored', () => {

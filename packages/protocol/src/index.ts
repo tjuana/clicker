@@ -15,6 +15,7 @@ export {
   raceInputSchema,
   removeBotSchema,
   resyncSchema,
+  setHandlingSchema,
   setModeSchema,
   setSpeedSchema,
   setTrackSchema,
