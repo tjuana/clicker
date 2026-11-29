@@ -50,6 +50,8 @@ interface Engine {
   noise: AudioBuffer;
   /** The engine recording once decoded; null until then, and for good if it could not be loaded. */
   motor: AudioBuffer | null;
+  /** A fetch is under way: taps while it runs must not start a second one. */
+  loading: boolean;
 }
 
 /** The music's voices for one round, built once and fed notes: only the one-shots are new per note. */
@@ -148,7 +150,7 @@ function makeEngine(): Engine {
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
-  return { ctx, master, noise, motor: null };
+  return { ctx, master, noise, motor: null, loading: false };
 }
 
 function makeBand({ ctx, master }: Engine): Band {
@@ -180,8 +182,9 @@ function makeBand({ ctx, master }: Engine): Band {
   return { bus, bassOscs, bassAmp, bassCut: cut.frequency, pad };
 }
 
-/** Fetched and decoded once per page. A failure is logged once and leaves the engine silent. */
+/** Fetched and decoded once per page. A failure is logged and leaves the engine silent until the next unlock. */
 function loadMotor(engine: Engine): void {
+  engine.loading = true;
   fetch('/audio/engine-mini.wav')
     .then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -190,8 +193,10 @@ function loadMotor(engine: Engine): void {
     .then((bytes) => engine.ctx.decodeAudioData(bytes))
     .then((buffer) => {
       engine.motor = buffer;
+      engine.loading = false;
     })
     .catch((error: unknown) => {
+      engine.loading = false;
       console.warn('The engine recording could not be loaded; the car stays silent.', error);
     });
 }
@@ -297,8 +302,9 @@ export function createSynth(): Synth {
           return;
         }
         engine.master.gain.value = level();
-        loadMotor(engine);
       }
+      // Every tap tries again after a failed load (a flaky phone), never in a loop of its own.
+      if (engine.motor === null && !engine.loading) loadMotor(engine);
       if (engine.ctx.state !== 'running') engine.ctx.resume().catch(() => {});
     },
 
