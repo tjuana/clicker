@@ -1,7 +1,7 @@
-import { FINISHED, GAS, RACE } from '@clicker/game';
-import { useEffect } from 'react';
+import { FINISHED, RACE } from '@clicker/game';
+import { useEffect, useRef } from 'react';
 import { renderDelay } from '../clock-estimate';
-import { onRaceEvents, useHeld, useRace } from '../race/store';
+import { onRaceEvents, useRace } from '../race/store';
 import { useClient } from '../store';
 import { useMuted } from './mute';
 import { synth } from './synth';
@@ -19,7 +19,11 @@ function slotOf(id: string | null): number {
  * what the server says happened to it. The engine is driven from a frame loop of its own, reading
  * the newest tick of the race model: React renders are for the HUD, not for sixty updates a second.
  */
-export function useRaceSound(): void {
+export function useRaceSound(gas: () => boolean): void {
+  // The loop below is made once; this keeps it reading the caller's latest getter.
+  const gasRef = useRef(gas);
+  gasRef.current = gas;
+
   const muted = useMuted((state) => state.muted);
   useEffect(() => synth.setMuted(muted), [muted]);
 
@@ -49,7 +53,7 @@ export function useRaceSound(): void {
           ? -1
           : Math.min(1, Math.abs(car.speed) / RACE.topSpeed);
       if (ratio < 0) synth.engineOff();
-      else synth.engine(ratio, (useHeld.getState().mask & GAS) !== 0);
+      else synth.engine(ratio, gasRef.current());
     };
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {

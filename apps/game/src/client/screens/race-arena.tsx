@@ -1,3 +1,4 @@
+import { GAS } from '@clicker/game';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRaceSound } from '../audio/use-race-sound';
 import { secondsLeft, useServerClock } from '../clock';
@@ -87,7 +88,6 @@ function Countdown({ goAt }: { goAt: number }) {
 }
 
 export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
-  useRaceSound();
   // Booleans and numbers only: the arena must not follow the snapshot or the race, both of which
   // are new objects on every message.
   const running = useClient((state) => state.snapshot?.phase === 'running');
@@ -101,6 +101,7 @@ export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
 
   // The set outlives the effects below, so a key already down when the race goes live is counted.
   const keys = useRef(createRaceKeys());
+  useRaceSound(() => (keys.current.mask() & GAS) !== 0);
   const runningRef = useRef(running);
   runningRef.current = running;
   const onKeysRef = useRef(onKeys);
