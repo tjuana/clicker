@@ -139,6 +139,8 @@ function gripKeys(
   target: { x: number; y: number },
   limit: number,
   config: RaceConfig,
+  track: Track,
+  here: { along: number; lateral: number },
 ): number {
   const { bot, grip } = config;
   const gx = target.x - car.x;
@@ -155,11 +157,20 @@ function gripKeys(
     // has come round. Only the car's own state decides, so this stays stateless.
     const aim = (cos(car.heading) * gx + sin(car.heading) * gy) / ONE;
     const dist = Math.sqrt(gx * gx + gy * gy);
+    // Reversing only helps when the nose points into the wall, so that backwards is away from it.
+    // With the nose turned from the wall the car drives forward and turns round on the move;
+    // reversing there only pushed it into the wall behind, for ever.
+    const road = point(track, car.piece, here.along, 0).heading;
+    const facing = here.lateral * (cos(road) * sin(car.heading) - sin(road) * cos(car.heading)) > 0;
     // Two thresholds, so that the bot does not flicker between reversing and driving: it starts
-    // reversing at a wall with the nose turned `backIn` away, and goes on while the nose is still
-    // `backOut` away.
-    const start = car.wall > 0 && car.speed < grip.backSpeed && aim * 100 < bot.backIn * dist;
-    const goOn = car.speed < 0 && aim * 100 < bot.backOut * dist;
+    // reversing at a wall once the nose is turned far off (cosine under `backIn`) and goes on until
+    // it is well round (cosine back over `backOut`).
+    const start =
+      facing && car.wall > 0 && car.speed < grip.backSpeed && aim * 100 < bot.backIn * dist;
+    // Standing still under the brake counts as reversing: the brake stops the car at exactly 0, and
+    // without this the next tick's gas pushed it back into the wall for ever.
+    const reversing = car.speed < 0 || (car.speed === 0 && (car.keys & BRAKE) !== 0);
+    const goOn = facing && reversing && aim * 100 < bot.backOut * dist;
     if (start || goOn) {
       const want = Math.sign(noseErr);
       // Reversing, the nose turns the other way: press the side opposite the target.
@@ -213,7 +224,7 @@ export function decide(
   }
   const target = point(track, at, along, lane);
   const limit = speedLimit(car, here.along, track, config);
-  if (config.handling === 'grip') return gripKeys(car, target, limit, config);
+  if (config.handling === 'grip') return gripKeys(car, target, limit, config, track, here);
   // The cross product's sign says which side the target is on; no angle is ever computed.
   const cross = Math.trunc(
     (cos(car.heading) * (target.y - car.y) - sin(car.heading) * (target.x - car.x)) / ONE,

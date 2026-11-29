@@ -43,9 +43,9 @@ export interface BotConfig {
   minSpeed: number;
   /** The wheel is left where it is within this many steps of the one wanted. */
   wheelBand: number;
-  /** `grip` only: percent cosine below which the nose is `away` from the target (70 = 45 degrees); 0 never reverses. */
+  /** `grip` only: a car reversing off a wall goes on until the cosine of the nose's angle to the target is over this (70 = within 45 degrees); 0 never reverses. */
   backOut: number;
-  /** ...and starts reversing at a wall when it is below this (30 = 73 degrees). */
+  /** ...and starts reversing at a wall when that cosine is below this (30 = more than 73 degrees off). */
   backIn: number;
 }
 
@@ -244,9 +244,9 @@ export const GRIP_BOT: BotConfig = {
   // A wheel within 20 steps of the wanted one is left alone: no flicker of the keys.
   wheelBand: 20,
   // Reversing goes on while the nose is more than 66 degrees off the target (cosine 0.4)...
-  backOut: 40,
+  backOut: 70,
   // ...and starts at a wall with it more than 60 degrees off (cosine 0.5); one threshold flickered.
-  backIn: 50,
+  backIn: 30,
 };
 
 /** The tyre model, raced by its own bots. */
