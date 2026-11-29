@@ -139,4 +139,38 @@ server.ts}`, `apps/game/src/worker/room.ts`, their tests.
 
 ## Where reality changed the plan
 
+- **`drive` moved.** Breaking the prototype's import cycle between `car.ts` and `grip.ts`, the
+  classic step became `driveClassic` and the dispatch a small `drive.ts` above both.
+- **`HANDLINGS` lives in the race's `config.ts`,** not beside `TRACK_IDS`: the race config, the race
+  state and the room settings all need the type, and `mode.ts` already imports the cycles config.
+- **The wire's `handling` is a picklist,** where `track` is a string.
+- **The runtime purity test had no race at all;** it now runs a sealed race under each handling.
+- **The grip bot's reversing rule changed in review** (below): it reverses only with its nose into
+  the wall, in a band from over 73° off to within 45°.
+
 ## What the review found
+
+An Opus review found `classic` identical to `main` bit for bit (six races, every car field hashed
+every tick), no speed creep in the grip step at any heading, every value on every car an integer,
+and the per-car cost constant. Each finding was reproduced by a test before it was fixed:
+
+1. **A grip bot could stay at a wall for ever.** At rest against a wall with its nose far off, it
+   alternated gas and brake each tick: the brake stops the car at exactly 0, so neither "at the
+   wall" nor "rolling backwards" held on the next tick. Behind that, it reversed even with its
+   nose turned away from the wall, back into the wall behind it. A sweep of every piece, both
+   sides, three spots and 24 nose angles left 232 cars on the Temple and 156 on the Ring not
+   racing again within 10 s. Fixed: a stop under the brake counts as reversing, the bot reverses
+   only with its nose into the wall, and the band runs the right way. The sweep is a test: none
+   left, the worst 9.2 s on the Ring.
+2. **Nothing tested that a grip room races grip:** stepping every race with `RACE` left the suite
+   green. A room set to grip now drives a car with a velocity, and a classic one without.
+3. **The wall could turn a reversing car's nose right round,** towards the way it slid. Six crashes
+   on the Temple showed it. The nose now turns only towards the side it already points along.
+4. **`-0` reached the state** (2468 times in one race), which JSON turns into `0`: a client's copy
+   would differ from the server's. Every rounding in `grip.ts` now ends at `+ 0`.
+
+The review's test-quality notes went into finding 1's test: "freed" means racing again, not
+merely off the wall.
+
+While verifying, one full app run hung for 17 minutes: the Workers test pool could not start
+`workerd` with the laptop's swap at 14 of 15 GB. A clean run afterwards: 407 green in 13 s.
