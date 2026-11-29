@@ -3,22 +3,23 @@ import type { RaceConfig } from './config';
 import { cos, ONE, sin, TURN } from './fixed';
 import { point, type Track, walk } from './track';
 
+/** Math.round, but never -0: JSON turns -0 into 0, so a state and its copy off the wire would differ. */
+const whole = (v: number): number => Math.round(v) + 0;
+
 /** Heading steps in a radian: TURN / 2 pi. A literal: no Math.PI arithmetic is needed at run time. */
 const STEPS_PER_RADIAN = 651.8986469044033;
 const FINE = 64;
 
 /** The velocity's part along the nose, in units a tick (rounded). */
 export function alongNose(car: Car, config: RaceConfig): number {
-  return Math.round(
-    (car.vx * cos(car.heading) + car.vy * sin(car.heading)) / (ONE * config.grip.scale),
-  );
+  return whole((car.vx * cos(car.heading) + car.vy * sin(car.heading)) / (ONE * config.grip.scale));
 }
 
 /** Gives the car a velocity of `speed` along its nose and none across it. */
 export function setSpeed(car: Car, speed: number, config: RaceConfig): void {
   car.speed = speed;
-  car.vx = Math.round((speed * config.grip.scale * cos(car.heading)) / ONE);
-  car.vy = Math.round((speed * config.grip.scale * sin(car.heading)) / ONE);
+  car.vx = whole((speed * config.grip.scale * cos(car.heading)) / ONE);
+  car.vy = whole((speed * config.grip.scale * sin(car.heading)) / ONE);
 }
 
 /** Replaces the part of the velocity along the nose, keeping the part across it. */
@@ -26,8 +27,8 @@ export function setAlong(car: Car, along: number, config: RaceConfig): void {
   const S = config.grip.scale;
   const now = (car.vx * cos(car.heading) + car.vy * sin(car.heading)) / ONE;
   const d = along * S - now;
-  car.vx = Math.round(car.vx + (d * cos(car.heading)) / ONE);
-  car.vy = Math.round(car.vy + (d * sin(car.heading)) / ONE);
+  car.vx = whole(car.vx + (d * cos(car.heading)) / ONE);
+  car.vy = whole(car.vy + (d * sin(car.heading)) / ONE);
   car.speed = alongNose(car, config);
 }
 
@@ -41,7 +42,7 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   const S = g.scale;
   const onRoad = Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
   const grass = g.grassTop;
-  const top = Math.round(((onRoad ? config.topSpeed : grass) * car.pace) / 100);
+  const top = whole(((onRoad ? config.topSpeed : grass) * car.pace) / 100);
 
   // Along the nose: the same gas, brake, drag and grass limit as the classic model.
   let f = (car.vx * cos(car.heading) + car.vy * sin(car.heading)) / ONE;
@@ -54,7 +55,7 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   // The wheel: full lock shrinks with speed; the wheel moves towards it at a fixed rate.
   const side = ((car.keys & RIGHT) !== 0 ? 1 : 0) - ((car.keys & LEFT) !== 0 ? 1 : 0);
   const fast = Math.min(Math.abs(f) / S, config.topSpeed);
-  const lock = Math.round(
+  const lock = whole(
     (g.lock * (100 * config.topSpeed - g.lockShrink * fast)) / (100 * config.topSpeed),
   );
   const want = side * lock;
@@ -69,7 +70,7 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   // speed counts as well, which stands in for the yaw a front tyre gives in a slide.
   const yawSpeed = f >= 0 ? f + (Math.sqrt(f * f + c * c) - f) * (g.slideYaw / 100) : f;
   const turned =
-    Math.round(
+    whole(
       (yawSpeed * sin(car.steer) * FINE * STEPS_PER_RADIAN) / (S * cos(car.steer) * g.wheelbase),
     ) + car.turn;
   const steps = Math.floor(turned / FINE);
@@ -90,11 +91,11 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   const left = Math.abs(c) - take;
   c -= Math.sign(c) * take;
   f -= Math.sign(f) * Math.min(Math.abs(f), (left * g.scrub) / 100);
-  car.vx = Math.round((f * cos(car.heading) - c * sin(car.heading)) / ONE);
-  car.vy = Math.round((f * sin(car.heading) + c * cos(car.heading)) / ONE);
+  car.vx = whole((f * cos(car.heading) - c * sin(car.heading)) / ONE);
+  car.vy = whole((f * sin(car.heading) + c * cos(car.heading)) / ONE);
 
-  car.x += Math.round(car.vx / S);
-  car.y += Math.round(car.vy / S);
+  car.x += whole(car.vx / S);
+  car.y += whole(car.vy / S);
 
   const moved = walk(track, car.piece, car.x, car.y);
   car.piece = moved.piece;
@@ -121,8 +122,8 @@ function gripWall(car: Car, track: Track, config: RaceConfig): boolean {
   const { deepest, along, side } = found;
   const tangent = point(track, car.piece, along, 0).heading;
   const back = -side * deepest;
-  car.x += Math.round((back * -sin(tangent)) / ONE);
-  car.y += Math.round((back * cos(tangent)) / ONE);
+  car.x += whole((back * -sin(tangent)) / ONE);
+  car.y += whole((back * cos(tangent)) / ONE);
 
   // The unit normal pointing away from the wall, and the unit tangent, both scaled by ONE.
   const mx = -side * -sin(tangent);
@@ -134,8 +135,8 @@ function gripWall(car: Car, track: Track, config: RaceConfig): boolean {
     let vt = (car.vx * tx + car.vy * ty) / ONE;
     vt -= Math.sign(vt) * Math.min(Math.abs(vt), (-vn * g.wallFriction) / 100);
     const out = (-vn * g.restitution) / 100;
-    car.vx = Math.round((out * mx + vt * tx) / ONE);
-    car.vy = Math.round((out * my + vt * ty) / ONE);
+    car.vx = whole((out * mx + vt * tx) / ONE);
+    car.vy = whole((out * my + vt * ty) / ONE);
   }
   // A glancing hit turns the nose a part of the way to the direction the car is sliding along the
   // wall; a head-on one, which slides nowhere, turns nothing, and a nose already clear of the

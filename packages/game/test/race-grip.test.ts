@@ -300,3 +300,23 @@ describe('the same grip race twice', () => {
     expect(digests()).toEqual(digests());
   });
 });
+
+describe('the cars in a grip race', () => {
+  it('never hold a negative zero, which JSON would turn into a plain zero', () => {
+    // A state compared with the one a client rebuilds from the wire (the planned prediction) or
+    // with toEqual must not differ by a sign on nothing.
+    const track = buildTrack(TRACKS.temple as TrackData);
+    const cars = Array.from({ length: 12 }, (_, s) => newCar(s, `b${s}`, true));
+    let state = startRace(emptyRace('temple', 3, cars, 'grip'), track, GRIP_RACE);
+    const bad = new Set<string>();
+    for (let tick = 0; tick < 1500 && !over(state, GRIP_RACE); tick += 1) {
+      state = stepRace(state, track, GRIP_RACE).state;
+      for (const car of state.cars) {
+        for (const [field, value] of Object.entries(car)) {
+          if (Object.is(value, -0)) bad.add(field);
+        }
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+});
