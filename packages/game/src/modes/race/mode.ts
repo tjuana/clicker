@@ -2,7 +2,7 @@ import type { Mode } from '..';
 import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
-import { RACE } from './config';
+import { GRIP_RACE, RACE, type RaceConfig } from './config';
 import { FLYING } from './flight';
 import { gridSpot, over, raceOrder, raceResults, startRace, stepRace } from './race';
 import { emptyRace, newCar, type RaceChanges, type RaceState } from './state';
@@ -20,6 +20,11 @@ const KEYS = GAS | BRAKE | LEFT | RIGHT;
 // Built once per track and then kept: a track is derived from constant data, and the step needs
 // it every tick. Keyed by the id the state carries, so the rules follow the race they are given.
 const built = new Map<string, Track>();
+/** The numbers a race is run by: the car physics is part of the race's state, fixed at the start. */
+function configOf(state: RaceState): RaceConfig {
+  return state.handling === 'grip' ? GRIP_RACE : RACE;
+}
+
 function trackOf(state: RaceState): Track {
   let track = built.get(state.track);
   if (track === undefined) {
@@ -73,7 +78,10 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     // `startRace` would have put it, and races. Slots were numbered from zero at the start, so
     // the slot is the place.
     if (state.onGrid && state.tick === 0) {
-      const car = { ...newCar(slot, publicId, bot), ...gridSpot(trackOf(state), RACE, slot) };
+      const car = {
+        ...newCar(slot, publicId, bot),
+        ...gridSpot(trackOf(state), configOf(state), slot),
+      };
       return withCars(state, [...state.cars, car]);
     }
     // Otherwise off the field until the next round: a car put on the grid's origin mid-race
@@ -99,7 +107,7 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
       .sort((a, b) => comparePublicIds(a.publicId, b.publicId))
       .map((car, slot) => ({ ...car, slot }));
     const chosen = { ...state, track: settings.track };
-    return startRace(withCars(chosen, cars), trackOf(chosen), RACE);
+    return startRace(withCars(chosen, cars), trackOf(chosen), configOf(chosen));
   },
   applyInput: (state, publicId, input) => {
     if (input.type !== 'keys') return state;
@@ -112,7 +120,7 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     cars[i] = { ...car, keys };
     return { ...state, cars };
   },
-  step: (state) => stepRace(state, trackOf(state), RACE),
+  step: (state) => stepRace(state, trackOf(state), configOf(state)),
   // A person is back: the car the autopilot has been driving is theirs again. Called only for
   // people, so a bot's car is never taken by this.
   rejoin: (state, publicId) => {
@@ -128,7 +136,7 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
       bot: false,
       abandoned: false,
       keys: 0,
-      pace: car.finish === null ? 100 : RACE.coolPace,
+      pace: car.finish === null ? 100 : configOf(state).coolPace,
     };
     return { ...state, cars };
   },
@@ -139,12 +147,12 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     const car = i === undefined ? undefined : state.cars[i];
     if (i === undefined || car === undefined || car.bot) return state;
     const cars = [...state.cars];
-    cars[i] = { ...car, bot: true, abandoned: true, keys: 0, pace: RACE.coolPace };
+    cars[i] = { ...car, bot: true, abandoned: true, keys: 0, pace: configOf(state).coolPace };
     return { ...state, cars };
   },
   finish: (state, names) => ({
     ...state,
-    results: raceResults(state, trackOf(state), RACE, names),
+    results: raceResults(state, trackOf(state), configOf(state), names),
   }),
   // Back to a lobby: the same players, none of the round.
   clear: (state) =>
@@ -155,6 +163,6 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
         abandoned: car.abandoned,
       })),
     ),
-  over: (state) => over(state, RACE),
+  over: (state) => over(state, configOf(state)),
   bots: true,
 };

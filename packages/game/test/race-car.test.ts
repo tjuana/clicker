@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BRAKE, type Car, drive, GAS, LEFT, RIGHT } from '../src/modes/race/car';
+import { BRAKE, type Car, GAS, LEFT, RIGHT } from '../src/modes/race/car';
 import { RACE } from '../src/modes/race/config';
+import { drive } from '../src/modes/race/drive';
 import { TILE, TURN } from '../src/modes/race/fixed';
 import { buildTrack, point, project, type TrackData, walk } from '../src/modes/race/track';
 import { TRACKS } from '../src/modes/race/tracks';
@@ -22,6 +23,10 @@ function carAt(piece: number, along: number, lateral: number, over: Partial<Car>
     y: spot.y,
     heading: spot.heading,
     speed: 0,
+    vx: 0,
+    vy: 0,
+    steer: 0,
+    turn: 0,
     piece,
     lap: 0,
     keys: 0,

@@ -44,6 +44,8 @@ export interface RaceState {
   seed: number;
   firstFinish: number | null;
   results: RaceResultRow[] | null;
+  /** Which car physics this race is run by; the mode picks the numbers from it. */
+  handling: 'classic' | 'grip';
 }
 
 export function newCar(slot: number, publicId: string, bot: boolean): Car {
@@ -57,6 +59,10 @@ export function newCar(slot: number, publicId: string, bot: boolean): Car {
     y: 0,
     heading: 0,
     speed: 0,
+    vx: 0,
+    vy: 0,
+    steer: 0,
+    turn: 0,
     piece: 0,
     lap: 0,
     keys: 0,
@@ -69,10 +75,25 @@ export function newCar(slot: number, publicId: string, bot: boolean): Car {
   };
 }
 
-export function emptyRace(track: string, seed: number, cars: Car[] = []): RaceState {
+export function emptyRace(
+  track: string,
+  seed: number,
+  cars: Car[] = [],
+  handling: RaceState['handling'] = 'classic',
+): RaceState {
   const index: Record<string, number> = {};
   cars.forEach((car, i) => {
     index[car.publicId] = i;
   });
-  return { track, cars, index, tick: 0, onGrid: false, seed, firstFinish: null, results: null };
+  return {
+    track,
+    cars,
+    index,
+    tick: 0,
+    onGrid: false,
+    seed,
+    firstFinish: null,
+    results: null,
+    handling,
+  };
 }

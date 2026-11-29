@@ -31,10 +31,62 @@ export interface BotConfig {
   /** The swerve is refused when a car within 0.35 tile along is within 0.14 tile of its lane. */
   freeGap: number;
   freeWidth: number;
+  /** `grip` only: percent by which the aim leans against the slide, so the nose leads the velocity. */
+  lead: number;
+  /** ...by at most this many heading steps. */
+  leadMax: number;
+  /** Below this speed (units a tick) the velocity's direction is not trusted. */
+  leadSpeed: number;
+  /** Ticks in which the wheel is asked to close the nose's error. */
+  settle: number;
+  /** The speed the wheel is worked out for, at the least. */
+  minSpeed: number;
+  /** The wheel is left where it is within this many steps of the one wanted. */
+  wheelBand: number;
+  /** `grip` only: percent cosine below which the nose is `away` from the target (70 = 45 degrees); 0 never reverses. */
+  backOut: number;
+  /** ...and starts reversing at a wall when it is below this (30 = 73 degrees). */
+  backIn: number;
+}
+
+/** The tyre model's numbers (`handling: 'grip'`); distances in units, speeds in units a tick. */
+export interface GripConfig {
+  /** Velocity is stored ×16: the grip and the drag work in fractions of a unit a tick. */
+  scale: number;
+  /** Axle to axle, 0.2 tile. With full lock 21 degrees the tightest circle is wheelbase / tan(lock). */
+  wheelbase: number;
+  /** Full lock at rest, in heading steps: 240 = 21 degrees. */
+  lock: number;
+  /** Percent of the lock lost at top speed; 60 leaves 96 steps (8 degrees), which slides at top speed. */
+  lockShrink: number;
+  /** Wheel steps a tick towards the held side, or back to centre when none is held. */
+  steerRate: number;
+  /** Lateral velocity the tyres remove a tick on the road, and on grass. */
+  gripRoad: number;
+  gripGrass: number;
+  /** Top speed on grass under `grip`. */
+  grassTop: number;
+  /** Percent of the lateral velocity left after the tyres that is taken off the forward speed. */
+  scrub: number;
+  /** Percent of the into-the-wall velocity that comes back out. */
+  restitution: number;
+  /** Percent of the into-the-wall velocity taken off the along-the-wall velocity. */
+  wallFriction: number;
+  /** Percent of the speed beyond the forward part that still turns the nose, for a car in a slide. */
+  slideYaw: number;
+  /** Percent of the way the nose turns to the direction of the slide along the wall, a tick of contact. */
+  wallAlign: number;
+  /** ...only when the car slides along the wall faster than this, units a tick. */
+  alignSpeed: number;
+  /** The bot reverses out of a wall only below this speed. */
+  backSpeed: number;
 }
 
 export interface RaceConfig {
   bot: BotConfig;
+  /** `classic`: the nose is the direction of travel. `grip`: a velocity of its own, a bicycle on tyres. */
+  handling: 'classic' | 'grip';
+  grip: GripConfig;
   /** The race's own pace: the one place that says 30 Hz. The room's tick length follows it. */
   ticksPerSecond: number;
   /** Top speed on the road: 1.6 tiles/s, which makes a 21 s lap of the Ring. */
@@ -90,6 +142,40 @@ export interface RaceConfig {
 const TICKS_PER_SECOND = 30;
 
 export const RACE: RaceConfig = {
+  handling: 'classic',
+  // The tyre model's numbers; they are inert while `handling` is 'classic'. Reasons: spec 10a.
+  grip: {
+    // Sixteenths of a unit: the grip and the drag act in fractions of a unit a tick.
+    scale: 16,
+    // Axle to axle: with this lock the tightest circle at walking pace is 0.40 tile.
+    wheelbase: 640,
+    // 260 steps (23 degrees) of lock at rest: with the wheelbase, the 0.40 tile circle above.
+    lock: 260,
+    // The lock shrinks 55% by top speed, so the car can slide there but not spin.
+    lockShrink: 55,
+    // 40 steps a tick: the wheel takes about six ticks to cross from lock to lock, not one.
+    steerRate: 40,
+    // 8 (of 16ths) a tick on the road: the tyres hold a bend until the lock at speed asks too much.
+    gripRoad: 8,
+    // 3 on grass, a third of the road's: the verge is a place to slide, not to race.
+    gripGrass: 3,
+    // Grass top speed, the classic figure: the surface rule stays the same.
+    grassTop: 82,
+    // A slide eats 20% of what the tyres could not take off the forward speed: sliding is slower.
+    scrub: 20,
+    // 20% of the speed into a wall comes back out: a bounce that reads as a knock, not a rebound.
+    restitution: 20,
+    // 30% of the into-the-wall speed taken off the speed along it: scraping costs, glancing is cheap.
+    wallFriction: 30,
+    // 50% of the sideways speed still turns the nose: a kinematic bicycle cannot turn a sliding car.
+    slideYaw: 50,
+    // A nose pointing into a wall turns 50% of the way to the wall's direction a tick: it scrapes off.
+    wallAlign: 50,
+    // ...only above 10 units a tick along the wall, so a car stopped head-on is not spun.
+    alignSpeed: 10,
+    // The bot reverses out of a wall only below 40 units a tick, i.e. when nearly stopped.
+    backSpeed: 40,
+  },
   ticksPerSecond: TICKS_PER_SECOND,
   bot: {
     lane: 696,
@@ -105,6 +191,14 @@ export const RACE: RaceConfig = {
     swerveMax: 901,
     freeGap: 1434,
     freeWidth: 573,
+    lead: 0,
+    leadMax: 0,
+    leadSpeed: 0,
+    settle: 0,
+    minSpeed: 0,
+    wheelBand: 0,
+    backOut: 0,
+    backIn: 0,
   },
   topSpeed: 218,
   grassSpeed: 82,
@@ -129,3 +223,27 @@ export const RACE: RaceConfig = {
   gridFront: 1024,
   gridRow: 1638,
 };
+
+/** What a bot is tuned by under `grip`; classic keeps `RACE.bot`. */
+export const GRIP_BOT: BotConfig = {
+  ...RACE.bot,
+  // Aim half of the velocity's lag past the target: the nose leads, the slide catches up.
+  lead: 50,
+  // ...but never more than 300 steps, so one bad reading cannot swing the aim round.
+  leadMax: 300,
+  // Under 16 units a tick the velocity's direction is noise, so the nose's error is used.
+  leadSpeed: 16,
+  // The wheel is asked to close the nose's error in 8 ticks: quick, yet not the bang-bang that overshoots.
+  settle: 8,
+  // The wheel angle is worked out for at least this speed, so a crawl does not ask for absurd lock.
+  minSpeed: 30,
+  // A wheel within 20 steps of the wanted one is left alone: no flicker of the keys.
+  wheelBand: 20,
+  // Reversing goes on while the nose is more than 66 degrees off the target (cosine 0.4)...
+  backOut: 40,
+  // ...and starts at a wall with it more than 60 degrees off (cosine 0.5); one threshold flickered.
+  backIn: 50,
+};
+
+/** The tyre model, raced by its own bots. */
+export const GRIP_RACE: RaceConfig = { ...RACE, handling: 'grip', bot: GRIP_BOT };

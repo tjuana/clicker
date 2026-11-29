@@ -3,6 +3,7 @@ import { closest, type Segment } from './capsule';
 import type { Car } from './car';
 import type { RaceConfig } from './config';
 import { cos, ONE, sin } from './fixed';
+import { setAlong } from './grip';
 import type { Track } from './track';
 
 type Bounds = Track['bounds'];
@@ -130,7 +131,12 @@ function pass(cars: Car[], bounds: Bounds, config: RaceConfig): number {
     car.x = (px[i] as number) + (pushX[i] as number);
     car.y = (py[i] as number) + (pushY[i] as number);
     car.touch |= touched[i] as number;
-    if (car.speed > 0) car.speed = Math.min(car.speed, Math.max(0, limit[i] as number));
+    if (car.speed > 0 && car.speed > (limit[i] as number)) {
+      const cap = Math.max(0, limit[i] as number);
+      // Under `grip` the cap is on the part of the velocity along the nose; the rest is kept.
+      if (config.handling === 'grip') setAlong(car, cap, config);
+      else car.speed = cap;
+    }
   }
   return pairs;
 }

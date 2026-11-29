@@ -2,8 +2,9 @@ import { randomBelow } from '../cycles/random';
 import { binCars } from './bins';
 import { decide } from './bot';
 import { bump } from './bump';
-import { type Car, drive, onField } from './car';
+import { type Car, onField } from './car';
 import type { RaceConfig } from './config';
+import { drive } from './drive';
 import { FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH } from './flight';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
@@ -104,6 +105,10 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
       speed: 0,
       flightTicks: 0,
       onPad: false,
+      vx: 0,
+      vy: 0,
+      steer: 0,
+      turn: 0,
       lap: 0,
       keys: 0,
       finish: null,
