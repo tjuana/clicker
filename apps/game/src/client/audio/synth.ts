@@ -3,8 +3,9 @@ import { type Note, notesIn } from './score';
 
 /**
  * Plays what `score.ts` says and the effects of the arena, synthesised, except the race car's
- * engine, which is one recorded loop (`public/audio/engine-mini.wav`, CC0). There is nothing to unit-test here that the score does not already pin down; it is
- * listened to, and checked in a browser only for errors.
+ * engine, which is one recorded loop (`public/audio/engine-mini.wav`, CC0). There is nothing to
+ * unit-test here that the score and `engine-voice.ts` do not already pin down; it is listened to,
+ * and checked in a browser only for errors.
  */
 
 /** The timer looks this often, and hands WebAudio the notes of the next `AHEAD` seconds. */
