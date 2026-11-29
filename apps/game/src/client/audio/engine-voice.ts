@@ -22,7 +22,7 @@ export function engineVoice(
   speed: number,
   gas: boolean,
 ): { rate: number; gain: number; cutoff: number } {
-  const s = Math.min(1, Math.max(0, speed));
+  const s = Number.isNaN(speed) ? 0 : Math.min(1, Math.max(0, speed));
   let gear = 1;
   while (gear < 4 && s >= (GEARS[gear] as number)) gear += 1;
   const lo = GEARS[gear - 1] as number;

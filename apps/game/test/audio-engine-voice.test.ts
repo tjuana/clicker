@@ -38,6 +38,11 @@ describe('engine voice', () => {
     expect(engineVoice(2, false)).toEqual(engineVoice(1, false));
   });
 
+  it('idles on a speed that is not a number', () => {
+    // setTargetAtTime throws on NaN, and the frame loop would throw every frame.
+    expect(engineVoice(Number.NaN, false)).toEqual(engineVoice(0, false));
+  });
+
   it('is louder and brighter on the gas than off it', () => {
     for (const speed of [0, 0.3, 0.6, 1]) {
       const on = engineVoice(speed, true);
