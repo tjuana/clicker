@@ -150,3 +150,61 @@ Following `prototype-before-planning`, in a scratch copy of `packages/game`, rul
 4. The plan is written from the numbers that come out, recorded here as section 10a.
 
 Then a branch with both handlings in the lobby, for the owner to drive over the LAN.
+
+## 10a. What the prototype found (2026-11-29)
+
+Built by the `engine` agent in a scratch copy of `packages/game` behind `RaceConfig.handling`, with
+`classic` untouched (497 tests green; `source-text` needs a checkout). Where it differs from the
+sections above, this wins.
+
+**The numbers it settled on:** velocity ×16; wheelbase 640 units; full lock 260 steps (22.9°),
+shrinking by 55% at top speed; the wheel moves 40 steps a tick; grip 8 on asphalt and 3 on grass
+(×16 a tick); a slide scrubs 20% of what the tyres cannot take off the forward speed; wall
+restitution 20%, wall friction 30% of the speed going in.
+
+**What the spec got wrong or left open:**
+
+- **A kinematic bicycle cannot turn a sliding car.** Its yaw comes from the forward speed alone, so a
+  car sliding sideways along a wall cannot bring its nose round, even at full lock: stuck for
+  seconds. Half of the sideways speed counts towards the yaw as well, standing in for what a front
+  tyre does in a slide.
+- **The wall has to turn the nose a little.** Left alone, a nose 15° into the wall keeps the tyres
+  pulling the car back into it, and it scrapes along (Temple 15°: 2.5 s median, 6 never free). The
+  nose turns half of the way a tick to the direction the car is sliding along the wall, only while
+  it points into the wall and slides at 10 units a tick or more. A head-on hit, which slides
+  nowhere, turns nothing.
+- **`decide` keeps its interface, not its shape.** Bang-bang keys on a wheel that moves at a rate,
+  with a velocity that lags the nose, overshoot by 50°. The grip bot aims the wheel at a set-point,
+  leads the velocity's lag, and presses whichever key moves the wheel towards it.
+- **The grip bot must reverse out of a wall,** because a bicycle at rest cannot turn: below 50 units
+  a tick at a wall it backs off with the wheel reversed, until 40; one threshold made it flicker.
+- **A heading in whole steps loses the small yaw at walking pace,** so a car carries the fraction,
+  `turn`, in 1/64 of a step. Prediction will need it too.
+- **Tests that set `speed` by hand move nothing under `grip`:** the velocity is the state. They use
+  a helper that sets the velocity along the nose.
+
+**Measured, classic against grip:**
+
+| | Temple classic | Temple grip | Ring classic | Ring grip |
+|---|---|---|---|---|
+| tightest circle at 0.2 tiles/s | 0.21 tile | 0.40 tile | | |
+| slide at full lock from | never | 1.04 tiles/s | | |
+| back to racing after a 15° touch, median / max | 1.03 / 2.97 s | 1.13 / 3.27 s | 0.23 / 1.03 s | 0.00 / 2.57 s |
+| after a head-on hit, median / max | 2.00 / 3.40 s | 3.63 / 5.13 s | 1.37 / 4.03 s | 2.60 / 4.40 s |
+| never recovered in 10 s | 0 | 0 | 0 | 0 |
+| twenty bots: lap median | 33.7 s | 34.3 s | 20.5 s | 20.6 s |
+| car-ticks at a wall in a race | 0 | 0 | 10 | 0 |
+
+**Targets that were not met, and why:**
+
+- **A head-on hit takes longer, not shorter.** A car at rest cannot turn, so it reverses out, as a
+  real one does; the old model turned the nose on the spot. Whether that reads as realism or as
+  being stuck is for the owner to drive, not for the metric.
+- **A touch on the Temple costs a second either way,** because every wall contact there is on the
+  grass verge, at 0.6 tiles/s at most. A verge that grips like asphalt brings the median to 0.93 s.
+  Changing it means the client's road too; it waits for the owner's drive.
+- **"No nose turned backwards" cannot be counted by the probe:** on arcs, a car aimed 90° off the
+  track starts with its nose already past 90° of the track's direction (14 of 120 on the Temple).
+
+Per tick a grip car does about six sine lookups and one square root more than a classic one, and no
+more reads of the track; a growth test holds it.
