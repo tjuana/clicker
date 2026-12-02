@@ -404,6 +404,20 @@ export function point(
 const MAX_STEPS = 4;
 
 /**
+ * Whether a car is treated as on the road: flying, or within the road's width. One rule for both
+ * physics, kept here because `car.ts` and `grip.ts` both import `track.ts` and neither the other
+ * way round. A flying car ignores the verge so a pad's jump is not cut short by grass.
+ */
+export function onRoad(
+  track: Track,
+  car: { piece: number; x: number; y: number; flightTicks?: number },
+): boolean {
+  return (
+    (car.flightTicks ?? 0) > 0 || Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road
+  );
+}
+
+/**
  * Project into `piece`, and while the car is beyond an end step to the neighbour sharing that
  * edge — DooM_42's portal walk. The cost is the steps taken, not the length of the track.
  * `crossed` is +1 when the start line was passed forward, -1 backward.

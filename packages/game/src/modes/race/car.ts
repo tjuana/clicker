@@ -1,6 +1,6 @@
 import type { RaceConfig } from './config';
 import { cos, ONE, sin, TURN } from './fixed';
-import { point, project, type Track, walk } from './track';
+import { onRoad, point, project, type Track, walk } from './track';
 
 export const GAS = 1;
 export const BRAKE = 2;
@@ -100,12 +100,10 @@ function steer(car: Car, config: RaceConfig): void {
  * Returns how the start line was crossed on the way, +1 forward and -1 backward.
  */
 export function driveClassic(car: Car, track: Track, config: RaceConfig): number {
-  const onRoad =
-    (car.flightTicks ?? 0) > 0 ||
-    Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
-  const top = Math.round(((onRoad ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
+  const road = onRoad(track, car);
+  const top = Math.round(((road ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
   accelerate(car, config, top);
-  if (!onRoad && car.speed > config.grassSpeed) {
+  if (!road && car.speed > config.grassSpeed) {
     car.speed = Math.max(config.grassSpeed, car.speed - config.grassDrag);
   }
   steer(car, config);

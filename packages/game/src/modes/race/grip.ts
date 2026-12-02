@@ -1,7 +1,7 @@
 import { alongAfter, type Car, contact, LEFT, RIGHT } from './car';
 import type { RaceConfig } from './config';
 import { cos, ONE, sin, TURN } from './fixed';
-import { point, type Track, walk } from './track';
+import { onRoad, point, type Track, walk } from './track';
 
 /** Math.round, but never -0: JSON turns -0 into 0, so a state and its copy off the wire would differ. */
 const whole = (v: number): number => Math.round(v) + 0;
@@ -40,15 +40,15 @@ export function setAlong(car: Car, along: number, config: RaceConfig): void {
 export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   const g = config.grip;
   const S = g.scale;
-  const onRoad = Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
+  const road = onRoad(track, car);
   const grass = g.grassTop;
-  const top = whole(((onRoad ? config.topSpeed : grass) * car.pace) / 100);
+  const top = whole(((road ? config.topSpeed : grass) * car.pace) / 100);
 
   // Along the nose: the same gas, brake, drag and grass limit as the classic model.
   let f = (car.vx * cos(car.heading) + car.vy * sin(car.heading)) / ONE;
   let c = (-car.vx * sin(car.heading) + car.vy * cos(car.heading)) / ONE;
   f = alongAfter(f, car.keys, config, top * S, S);
-  if (!onRoad && f > grass * S) {
+  if (!road && f > grass * S) {
     f = Math.max(grass * S, f - config.grassDrag * S);
   }
 
@@ -86,7 +86,7 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
 
   // The tyres: up to `grip` a tick off the across part; what they cannot take is a slide, and
   // a slide scrubs forward speed.
-  const hold = (onRoad ? g.gripRoad : g.gripGrass) * S;
+  const hold = (road ? g.gripRoad : g.gripGrass) * S;
   const take = Math.min(Math.abs(c), hold);
   const left = Math.abs(c) - take;
   c -= Math.sign(c) * take;
