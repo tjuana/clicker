@@ -413,7 +413,8 @@ export function onRoad(
   car: { piece: number; x: number; y: number; flightTicks?: number },
 ): boolean {
   return (
-    (car.flightTicks ?? 0) > 0 || Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road
+    (car.flightTicks ?? 0) > 0 ||
+    Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road
   );
 }
 

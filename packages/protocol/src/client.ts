@@ -23,7 +23,8 @@ export const MAX_NAME_LENGTH = 20;
  * ring race. `full` and `delta` became variants on a required `mode`, which a version-3 client
  * does not know to read and a version-4 client would not find in its frames. 5: the race's lobby data gained a required
  * `track`, which a strict version-4 client rejects. 6: the race's lobby data gained a required `handling`, which a
- * strict version-5 client rejects.
+ * strict version-5 client rejects; bit 4 of a car's flags (`FLYING`, a car over a
+ * flight pad) travels in the same release.
  */
 export const PROTOCOL_VERSION = 6;
 
