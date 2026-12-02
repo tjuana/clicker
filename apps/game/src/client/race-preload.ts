@@ -9,7 +9,7 @@ import { ASSETS, SKY } from './scene/race-look';
  * to `useLoader`, which is what makes its cache answer; `test/race-preload.test.ts` reads the
  * scene's source to see that the names have not drifted apart.
  */
-export const RACE_MODELS = ['raceCarRed'].map((name) => `${ASSETS}/${name}.glb`);
+export const RACE_MODELS = ['monolith-bolid'].map((name) => `${ASSETS}/${name}.glb`);
 export const RACE_TEXTURES = [
   'asphalt_track_diff_1k.jpg',
   'asphalt_track_nor_gl_1k.jpg',

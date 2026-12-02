@@ -16,7 +16,9 @@ import {
   TextureLoader,
   Vector3,
 } from 'three';
+import { FlightPads } from './flight';
 import { FrameMeter } from './frame-meter';
+import { DecorBoundary, Monolith } from './monolith';
 import { RaceEffects, Racers } from './race';
 import {
   ASSETS,
@@ -69,6 +71,7 @@ function Track({ id }: { id: TrackId }) {
     asphalt.colorSpace = SRGBColorSpace;
     grass.colorSpace = SRGBColorSpace;
 
+    const temple = id === 'temple';
     const materials = {
       asphalt: new MeshStandardMaterial({
         map: asphalt,
@@ -77,9 +80,9 @@ function Track({ id }: { id: TrackId }) {
         metalness: 0,
       }),
       verge: new MeshStandardMaterial({
-        map: grass,
-        normalMap: grassNormal,
-        color: GRASS_TINT,
+        map: temple ? asphalt : grass,
+        normalMap: temple ? asphaltNormal : grassNormal,
+        color: temple ? '#bbc9d5' : GRASS_TINT,
         roughness: 1,
         metalness: 0,
       }),
@@ -91,9 +94,9 @@ function Track({ id }: { id: TrackId }) {
     groundMap.repeat.set(GROUND_SIZE * GROUND_REPEAT, GROUND_SIZE * GROUND_REPEAT);
     groundMap.needsUpdate = true;
     const ground = new MeshStandardMaterial({
-      map: groundMap,
+      map: temple ? null : groundMap,
       roughness: 1,
-      color: GRASS_TINT,
+      color: temple ? '#596472' : GRASS_TINT,
     });
     // At least today's size; a track wider than that would show the ground's edge.
     const { minX, maxX, minZ, maxZ } = road.bounds;
@@ -110,14 +113,17 @@ function Track({ id }: { id: TrackId }) {
       spot.scale.set(block.length, 1, 1);
       spot.updateMatrix();
       barriers.setMatrixAt(i, spot.matrix);
-      barriers.setColorAt(i, paint.set(block.red ? BARRIER.red : BARRIER.white));
+      barriers.setColorAt(
+        i,
+        paint.set(block.red ? (temple ? '#274154' : BARRIER.red) : BARRIER.white),
+      );
     });
     barriers.castShadow = true;
     barriers.receiveShadow = true;
 
     const centre = new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     return { materials, ground, groundMap, groundGeometry, barriers, centre };
-  }, [textures, road, gl]);
+  }, [textures, road, gl, id]);
 
   // Everything above is ours and goes with the component; the loaded textures give back their GPU
   // memory too. The road's geometries are cached per track (`buildRoad`), so they are disposed
@@ -217,18 +223,28 @@ export default function Ring({ track = 'ring' }: { track?: string }) {
       camera={{ fov: OVERVIEW.fov, near: OVERVIEW.near, far: OVERVIEW.far }}
       style={{ width: '100%', height: '100%' }}
     >
+      {id === 'temple' && <color attach="background" args={['#d5e2e9']} />}
+      {id === 'temple' && <fogExp2 attach="fog" args={['#d5e2e9', 0.063]} />}
       <FrameMeter />
       <Suspense fallback={null}>
         <Environment
           files={SKY}
-          background
+          background={id !== 'temple'}
           backgroundBlurriness={0}
           environmentIntensity={ENVIRONMENT_INTENSITY}
         />
         <Track id={id} />
+        <FlightPads id={id} />
         <Racers />
         <RaceEffects />
       </Suspense>
+      {id === 'temple' && (
+        <DecorBoundary>
+          <Suspense fallback={null}>
+            <Monolith />
+          </Suspense>
+        </DecorBoundary>
+      )}
     </Canvas>
   );
 }

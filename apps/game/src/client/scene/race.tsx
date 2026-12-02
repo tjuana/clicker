@@ -6,12 +6,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarInfo } from '../race/model';
 import { useRace } from '../race/store';
 import { useClient } from '../store';
+import { createLandingGear } from './flight';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
 import { createRaceEffects } from './race-effects';
 import { ASSETS, CAR, CHASE, DUST, SPARKS } from './race-look';
 
-const CAR_URL = `${ASSETS}/raceCarRed.glb`;
+const CAR_URL = `${ASSETS}/monolith-bolid.glb`;
 
 /** Scratch for the camera; nothing is made per frame. */
 const stand = new Vector3();
@@ -61,6 +62,8 @@ export function Racers() {
     [meshes, gltf],
   );
 
+  const gear = useMemo(createLandingGear, []);
+  useEffect(() => () => gear.dispose(), [gear]);
   const look = useMemo(() => new Vector3(), []);
   const follow = useRef({
     info: null as Map<number, CarInfo> | null,
@@ -73,7 +76,8 @@ export function Racers() {
     const { model, timeline } = useRace.getState();
     const sample = timeline?.sample(performance.now()) ?? null;
     if (model === null || sample === null) return;
-    poseCars(meshes, sample);
+    gear.update(sample, delta);
+    poseCars(meshes, sample, gear.lift);
     if (sample.count === 0) return;
 
     const you = useClient.getState().you;
@@ -108,6 +112,8 @@ export function Racers() {
 
   return (
     <>
+      <primitive object={gear.wheels} />
+      <primitive object={gear.jets} />
       {meshes.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}

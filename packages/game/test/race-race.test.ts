@@ -3,6 +3,7 @@ import { carFlags } from '../src/modes/race';
 import { BRAKE, type Car, GAS, LEFT } from '../src/modes/race/car';
 import { RACE } from '../src/modes/race/config';
 import { cos, ONE, sin } from '../src/modes/race/fixed';
+import { FLYING } from '../src/modes/race/flight';
 import { over, raceResults, standings, startRace, stepRace } from '../src/modes/race/race';
 import { emptyRace, newCar, type RaceState } from '../src/modes/race/state';
 import { buildTrack, point, project, type TrackData } from '../src/modes/race/track';
@@ -42,6 +43,14 @@ function run(state: RaceState, ticks: number): RaceState {
   for (let i = 0; i < ticks; i += 1) now = stepRace(now, track, RACE).state;
   return now;
 }
+
+it('a pad grants three seconds of flight and cannot refresh while parked on it', () => {
+  const start = placed(1, (track.pieces[1]?.length ?? 0) / 2);
+  const active = run(start, 3 * RACE.ticksPerSecond);
+  expect(carFlags(active, active.cars[0] as Car) & FLYING).toBe(FLYING);
+  const ended = run(active, 1);
+  expect(carFlags(ended, ended.cars[0] as Car) & FLYING).toBe(0);
+});
 
 describe('the grid', () => {
   it('puts twenty cars on the road, facing the way round, none inside another', () => {

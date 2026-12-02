@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Sample } from '../race/timeline';
 import { SLOT_COLOURS } from './look';
-import { CAR, CHASE } from './race-look';
+import { CAR, CHASE, ROAD_Y } from './race-look';
 
 /** One material of the car with every mesh that wears it merged: one draw call per part. */
 export interface CarPart {
@@ -24,17 +24,16 @@ export interface CarPart {
 }
 
 /**
- * The Kit's car baked per material: each mesh in its place, the whole car centred on its
- * footprint with the wheels on the ground and scaled to `CAR.length` and slimmed by `CAR.widthScale`. The geometry and the cloned
- * materials are the caller's to dispose; the loaded model is not touched.
+ * Bake the model by material, centre its footprint, and put its lowest point at local y = 0.
+ * The geometry and cloned materials belong to the caller.
  */
 export function bakeCar(root: Object3D): CarPart[] {
   root.updateMatrixWorld(true);
   const box = new Box3().setFromObject(root, true);
   const scale = CAR.length / (box.max.z - box.min.z);
-  // The Kit's root node carries an offset of its own: centre by the real bounds, never by luck.
+  // GLB roots can carry their own translation, so centre by the transformed bounds.
   const fit = new Matrix4()
-    .makeScale(scale * CAR.widthScale, scale, scale)
+    .makeScale(scale * CAR.widthScale, scale * 0.78, scale)
     .multiply(
       new Matrix4().makeTranslation(
         -(box.min.x + box.max.x) / 2,
@@ -67,9 +66,7 @@ export function bakeCar(root: Object3D): CarPart[] {
 }
 
 /**
- * Rotation about +y that makes the Kit's car, which faces +z, face a rules heading (0 east, a
- * turn of `TURN`, y south = +z). The tiles face -z, so this is the tiles' turn plus a half turn:
- * without it the owner saw the cars drive backwards.
+ * Rotate the model's +z nose to the rules heading (0 east, south = +z, full turn = TURN).
  */
 export const carYaw = (heading: number): number =>
   (3 * Math.PI) / 2 - (heading / TURN) * 2 * Math.PI + Math.PI;
@@ -93,7 +90,11 @@ export function paintBodies(mesh: InstancedMesh): void {
 }
 
 /** Writes the sample into the instances, the slot being the instance, so colours are set once. */
-export function poseCars(meshes: readonly InstancedMesh[], sample: Sample): void {
+export function poseCars(
+  meshes: readonly InstancedMesh[],
+  sample: Sample,
+  lift?: Float32Array,
+): void {
   for (const mesh of meshes) {
     for (let i = 0; i < CAR.capacity; i++) mesh.setMatrixAt(i, HIDDEN);
   }
@@ -101,7 +102,15 @@ export function poseCars(meshes: readonly InstancedMesh[], sample: Sample): void
     const car = sample.cars[k];
     if (car === undefined || car.slot >= CAR.capacity) continue;
     turn.setFromAxisAngle(UP, carYaw(car.heading));
-    place.compose(spot.set(car.x / TILE, 0, car.y / TILE), turn, ONE);
+    place.compose(
+      spot.set(
+        car.x / TILE,
+        ROAD_Y + CAR.rideHeight + (lift?.[car.slot] ?? 0) * CAR.flightLift,
+        car.y / TILE,
+      ),
+      turn,
+      ONE,
+    );
     for (const mesh of meshes) mesh.setMatrixAt(car.slot, place);
   }
   for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;

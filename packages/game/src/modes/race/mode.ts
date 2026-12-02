@@ -3,6 +3,7 @@ import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import { RACE } from './config';
+import { FLYING } from './flight';
 import { gridSpot, over, raceOrder, raceResults, startRace, stepRace } from './race';
 import { emptyRace, newCar, type RaceChanges, type RaceState } from './state';
 import { buildTrack, type Track, walk } from './track';
@@ -45,6 +46,7 @@ export function carFlags(state: RaceState, car: Car): number {
   const track = trackOf(state);
   const onGrass = Math.abs(walk(track, car.piece, car.x, car.y).lateral) > track.road;
   return (
+    (car.flightTicks ? FLYING : 0) |
     (car.finish !== null ? FINISHED : 0) |
     (onGrass ? ON_GRASS : 0) |
     (car.wall > 0 ? AT_WALL : 0) |

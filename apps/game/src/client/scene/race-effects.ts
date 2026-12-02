@@ -1,4 +1,4 @@
-import { AT_WALL, ON_GRASS, TILE, TOUCHING, TURN } from '@clicker/game';
+import { AT_WALL, FLYING, ON_GRASS, TILE, TOUCHING, TURN } from '@clicker/game';
 import { MAX_SLOTS, type Sample } from '../race/timeline';
 import { CHASE, DUST, SPARKS } from './race-look';
 
@@ -64,7 +64,7 @@ export function createRaceEffects(pools: { dust: Spawner; sparks: Spawner }, ran
         const x = car.x / TILE;
         const z = car.y / TILE;
         const v = car.speed * SPEED;
-        if ((car.flags & ON_GRASS) !== 0 && car.speed >= DUST.minSpeed) {
+        if ((car.flags & (ON_GRASS | FLYING)) === ON_GRASS && car.speed >= DUST.minSpeed) {
           for (let n = 0; n < dustN; n += 1) {
             pools.dust.spawn(
               x - c * 0.12,
