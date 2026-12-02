@@ -1,3 +1,4 @@
+import type { Handling } from '../race/config';
 import type { TrackId } from '../race/tracks';
 
 /** Everything here is counted in ticks or cells: the rules never see milliseconds. */
@@ -48,16 +49,18 @@ export const DEFAULT_SPEED: Speed = 8;
 export const WALL_MODES = ['always', 'button'] as const;
 export type WallMode = (typeof WALL_MODES)[number];
 
-/** What the host chooses in the lobby: the cycles' pace and walls, the race's track. */
+/** What the host chooses in the lobby: the cycles' pace and walls, the race's track and handling. */
 export interface RoomSettings {
   speed: Speed;
   walls: WallMode;
   track: TrackId;
+  handling: Handling;
 }
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   speed: DEFAULT_SPEED,
   walls: 'always',
   track: 'temple',
+  handling: 'classic',
 };
 
 /** Tuned for a 20 Hz tick: the spec's seconds are these ticks divided by twenty. */

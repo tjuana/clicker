@@ -1,5 +1,6 @@
 import { type ModeState, modeFor } from '../modes';
 import { comparePublicIds } from '../modes/clicker';
+import { HANDLINGS } from '../modes/race/config';
 import { TRACK_IDS } from '../modes/race/tracks';
 import { advance } from './advance';
 import type { Command, ErrorCode, GameEvent, InputCommand, JoinCommand } from './commands';
@@ -42,6 +43,8 @@ function handle(state: RoomState, command: Command, now: number, config: GameCon
       return setSpeed(state, command);
     case 'setTrack':
       return setTrack(state, command);
+    case 'setHandling':
+      return setHandling(state, command);
     case 'setWalls':
       return setWalls(state, command);
     case 'addBot':
@@ -139,6 +142,21 @@ function setTrack(state: RoomState, command: Extract<Command, { type: 'setTrack'
   if (!(TRACK_IDS as readonly string[]).includes(command.track)) return { state, events: [] };
   if (command.track === state.settings.track) return { state, events: [] };
   return { state: { ...state, settings: { ...state.settings, track: command.track } }, events: [] };
+}
+
+/** Like the track: any mode may hold it, it is read when a race starts; an unknown value changes nothing. */
+function setHandling(
+  state: RoomState,
+  command: Extract<Command, { type: 'setHandling' }>,
+): ApplyResult {
+  const refused = lobbyHostOnly(state, command.playerId);
+  if (refused !== null) return refused;
+  if (!(HANDLINGS as readonly string[]).includes(command.handling)) return { state, events: [] };
+  if (command.handling === state.settings.handling) return { state, events: [] };
+  return {
+    state: { ...state, settings: { ...state.settings, handling: command.handling } },
+    events: [],
+  };
 }
 
 function setWalls(state: RoomState, command: Extract<Command, { type: 'setWalls' }>): ApplyResult {

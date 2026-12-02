@@ -1,6 +1,6 @@
 import type { RaceConfig } from './config';
 import { cos, ONE, sin, TURN } from './fixed';
-import { point, project, type Track, walk } from './track';
+import { onRoad, point, project, type Track, walk } from './track';
 
 export const GAS = 1;
 export const BRAKE = 2;
@@ -24,6 +24,13 @@ export interface Car {
   heading: number;
   /** Signed, along the heading: negative is reversing. */
   speed: number;
+  /** `grip` only: velocity in units a tick times `grip.scale`; `speed` is its part along the nose. */
+  vx: number;
+  vy: number;
+  /** `grip` only: the wheel angle in heading steps, positive to the right. */
+  steer: number;
+  /** `grip` only: heading in 1/64 steps not yet carried into `heading`. */
+  turn: number;
   piece: number;
   lap: number;
   keys: number;
@@ -48,21 +55,29 @@ export function onField(car: Pick<Car, 'out'>): boolean {
   return !car.out;
 }
 
-function accelerate(car: Car, config: RaceConfig, top: number): void {
-  const { keys } = car;
+/** The speed after gas, brake or drag; `scale` lets the grip model run it on a scaled value. */
+export function alongAfter(
+  speed: number,
+  keys: number,
+  config: RaceConfig,
+  top: number,
+  scale = 1,
+): number {
   if (keys & GAS) {
     // Never pulled down by the gas itself: the grass drag slows a car entering grass gradually.
-    if (car.speed < top) car.speed = Math.min(top, car.speed + config.accel);
-  } else if (keys & BRAKE) {
-    car.speed =
-      car.speed > 0
-        ? Math.max(0, car.speed - config.brake)
-        : Math.max(-config.reverseSpeed, car.speed - config.accel);
-  } else if (car.speed > 0) {
-    car.speed = Math.max(0, car.speed - config.drag);
-  } else {
-    car.speed = Math.min(0, car.speed + config.drag);
+    return speed < top ? Math.min(top, speed + config.accel * scale) : speed;
   }
+  if (keys & BRAKE) {
+    return speed > 0
+      ? Math.max(0, speed - config.brake * scale)
+      : Math.max(-config.reverseSpeed * scale, speed - config.accel * scale);
+  }
+  if (speed > 0) return Math.max(0, speed - config.drag * scale);
+  return Math.min(0, speed + config.drag * scale);
+}
+
+function accelerate(car: Car, config: RaceConfig, top: number): void {
+  car.speed = alongAfter(car.speed, car.keys, config, top);
 }
 
 function steer(car: Car, config: RaceConfig): void {
@@ -84,13 +99,11 @@ function steer(car: Car, config: RaceConfig): void {
  * walk to the right piece, then the walls. Mutates the car, which is the step's own copy.
  * Returns how the start line was crossed on the way, +1 forward and -1 backward.
  */
-export function drive(car: Car, track: Track, config: RaceConfig): number {
-  const onRoad =
-    (car.flightTicks ?? 0) > 0 ||
-    Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
-  const top = Math.round(((onRoad ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
+export function driveClassic(car: Car, track: Track, config: RaceConfig): number {
+  const road = onRoad(track, car);
+  const top = Math.round(((road ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
   accelerate(car, config, top);
-  if (!onRoad && car.speed > config.grassSpeed) {
+  if (!road && car.speed > config.grassSpeed) {
     car.speed = Math.max(config.grassSpeed, car.speed - config.grassDrag);
   }
   steer(car, config);
@@ -106,17 +119,12 @@ export function drive(car: Car, track: Track, config: RaceConfig): number {
   return moved.crossed + settled.crossed;
 }
 
-/**
- * Both ends of the car's axis are checked, and the deeper one decides: against a straight wall
- * or a bend's outer wall a capsule is deepest at one of its ends. Against a bend's inner wall its
- * middle can be deeper than both ends; plan 18 measured that at 6 to 14 car-ticks of a twenty-bot
- * race, at most 69 units deep, and left it. The car is pushed back by the overlap;
- * its speed is scaled by the cosine between heading and wall, taken once, so a glancing hit
- * keeps nearly all of it and a head-on hit none; and the nose turns a quarter of the way to the
- * wall's direction. Without that last part a car that hit head-on stays pointed into the wall at
- * zero speed, where the wheel does nothing, and never gets out.
- */
-function wall(car: Car, track: Track, config: RaceConfig): boolean {
+/** The deeper of the capsule's two ends against the wall, or null when clear; classic and grip both walls start here. */
+export function contact(
+  car: Car,
+  track: Track,
+  config: RaceConfig,
+): { deepest: number; along: number; side: number } | null {
   const limit = track.wall - config.radius;
   let deepest = 0;
   let along = 0;
@@ -132,10 +140,26 @@ function wall(car: Car, track: Track, config: RaceConfig): boolean {
       side = Math.sign(place.lateral);
     }
   }
-  if (deepest === 0) {
+  return deepest === 0 ? null : { deepest, along, side };
+}
+
+/**
+ * Both ends of the car's axis are checked, and the deeper one decides: against a straight wall
+ * or a bend's outer wall a capsule is deepest at one of its ends. Against a bend's inner wall its
+ * middle can be deeper than both ends; plan 18 measured that at 6 to 14 car-ticks of a twenty-bot
+ * race, at most 69 units deep, and left it. The car is pushed back by the overlap;
+ * its speed is scaled by the cosine between heading and wall, taken once, so a glancing hit
+ * keeps nearly all of it and a head-on hit none; and the nose turns a quarter of the way to the
+ * wall's direction. Without that last part a car that hit head-on stays pointed into the wall at
+ * zero speed, where the wheel does nothing, and never gets out.
+ */
+function wall(car: Car, track: Track, config: RaceConfig): boolean {
+  const found = contact(car, track, config);
+  if (found === null) {
     car.wall = 0;
     return false;
   }
+  const { deepest, along, side } = found;
 
   const tangent = point(track, car.piece, along, 0).heading;
   // The right-hand normal of the wall; the push is against the side that was crossed.

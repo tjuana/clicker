@@ -529,6 +529,7 @@ describe('the speed of a light-cycle room', () => {
       speed: 8,
       walls: 'always',
       track: 'temple',
+      handling: 'classic',
     });
   });
 
@@ -586,6 +587,7 @@ describe('the walls of a light-cycle room', () => {
         speed: 20,
         walls: 'button',
         track: 'temple',
+        handling: 'classic',
       }),
     );
   });

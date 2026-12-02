@@ -1,5 +1,6 @@
 import type { ModeId, ModeInput, ModeTypes } from '../modes';
 import type { Speed, WallMode } from '../modes/cycles/config';
+import type { Handling } from '../modes/race/config';
 import type { TrackId } from '../modes/race/tracks';
 import type { Phase } from './state';
 
@@ -28,6 +29,7 @@ export type Command =
   | { type: 'setMode'; playerId: string; mode: ModeId }
   | { type: 'setSpeed'; playerId: string; speed: Speed }
   | { type: 'setTrack'; playerId: string; track: TrackId }
+  | { type: 'setHandling'; playerId: string; handling: Handling }
   | { type: 'setWalls'; playerId: string; walls: WallMode }
   | { type: 'addBot'; playerId: string }
   | { type: 'removeBot'; playerId: string };

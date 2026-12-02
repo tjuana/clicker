@@ -80,7 +80,12 @@ describe('the race snapshot', () => {
     const snapshot = toSnapshot(state, 5);
 
     expect(snapshot.mode).toBe('race');
-    expect(snapshot.data).toEqual({ track: 'temple', tickMs: 1000 / 30, results: null });
+    expect(snapshot.data).toEqual({
+      track: 'temple',
+      handling: 'classic',
+      tickMs: 1000 / 30,
+      results: null,
+    });
     expect(parseServerMessage(JSON.stringify(snapshot))).toEqual(snapshot);
   });
 

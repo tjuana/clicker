@@ -20,6 +20,7 @@ export interface Connection {
   setSpeed: (speed: Message<'setSpeed'>['speed']) => void;
   setWalls: (walls: Message<'setWalls'>['walls']) => void;
   setTrack: (track: Message<'setTrack'>['track']) => void;
+  setHandling: (handling: Message<'setHandling'>['handling']) => void;
   addBot: () => void;
   removeBot: () => void;
   close: () => void;
@@ -118,6 +119,7 @@ export function connect(roomId: string, name: string): Connection {
     setSpeed: (speed) => command({ type: 'setSpeed', speed }),
     setWalls: (walls) => command({ type: 'setWalls', walls }),
     setTrack: (track) => command({ type: 'setTrack', track }),
+    setHandling: (handling) => command({ type: 'setHandling', handling }),
     addBot: () => command({ type: 'addBot' }),
     removeBot: () => command({ type: 'removeBot' }),
     close: () => {

@@ -1,4 +1,14 @@
-import { BRAKE, GAS, LEFT, MODE_IDS, RIGHT, SPEEDS, TRACK_IDS, WALL_MODES } from '@clicker/game';
+import {
+  BRAKE,
+  GAS,
+  HANDLINGS,
+  LEFT,
+  MODE_IDS,
+  RIGHT,
+  SPEEDS,
+  TRACK_IDS,
+  WALL_MODES,
+} from '@clicker/game';
 import * as v from 'valibot';
 import { ID_PATTERN } from './ids';
 
@@ -12,9 +22,11 @@ export const MAX_NAME_LENGTH = 20;
  * snapshot's `data` gained a required `walls`, which a strict version-2 client rejects. 4: the
  * ring race. `full` and `delta` became variants on a required `mode`, which a version-3 client
  * does not know to read and a version-4 client would not find in its frames. 5: the race's lobby data gained a required
- * `track`, which a strict version-4 client rejects.
+ * `track`, which a strict version-4 client rejects. 6: the race's lobby data gained a required `handling`, which a
+ * strict version-5 client rejects; bit 4 of a car's flags (`FLYING`, a car over a
+ * flight pad) travels in the same release.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 const encoder = new TextEncoder();
 
@@ -84,6 +96,12 @@ export const setTrackSchema = v.strictObject({
   type: v.literal('setTrack'),
   track: v.picklist(TRACK_IDS),
 });
+/** The race's car physics; a value the rules do not list never reaches them. */
+export const setHandlingSchema = v.strictObject({
+  v: versionSchema,
+  type: v.literal('setHandling'),
+  handling: v.picklist(HANDLINGS),
+});
 /** How the light cycles lay their walls; a value outside the list never reaches the rules. */
 export const setWallsSchema = v.strictObject({
   v: versionSchema,
@@ -102,6 +120,7 @@ export const clientMessageSchema = v.variant('type', [
   setModeSchema,
   setSpeedSchema,
   setTrackSchema,
+  setHandlingSchema,
   setWallsSchema,
   addBotSchema,
   removeBotSchema,

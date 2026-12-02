@@ -7,6 +7,7 @@ import {
   configFor,
   forEachCell,
   type GameEvent,
+  HANDLINGS,
   RACE,
   type RaceChanges,
   type RaceState,
@@ -80,6 +81,8 @@ export const cyclesDataSchema = v.strictObject({
 export const raceDataSchema = v.strictObject({
   /** The track the host has picked; the next round is raced on it. */
   track: v.string(),
+  /** The car physics the host has picked; the next round is raced under it. */
+  handling: v.picklist(HANDLINGS),
   /** Milliseconds a tick lasts: the results are in ticks, and this turns them into time. */
   tickMs: v.number(),
   results: v.nullable(
@@ -324,10 +327,11 @@ function cyclesDataOf(
 function raceDataOf(state: RoomState): v.InferOutput<typeof raceDataSchema> {
   const { results } = state.modeState as RaceState;
   const tickMs = raceTickMs();
-  const track = state.settings.track;
-  if (results === null) return { track, tickMs, results: null };
+  const { track, handling } = state.settings;
+  if (results === null) return { track, handling, tickMs, results: null };
   return {
     track,
+    handling,
     tickMs,
     results: results.map((row) => ({
       id: row.publicId,

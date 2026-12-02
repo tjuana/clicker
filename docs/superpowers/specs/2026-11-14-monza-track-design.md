@@ -228,8 +228,10 @@ Two plans, each ending in a race the owner can drive:
 - **Plan 24, the track:** free geometry and its validator, the Ring rewritten as arcs, the new
   track, bots on radii and lanes, `setTrack` and the lobby picker, the road built from the rules.
   It ends with the width chosen.
-- **Plan 25, earned speed:** boost pads, slipstream and boost boxes, their flags and mask, the
-  bots' use of them, the client's effects. It ends with the lap tuned to about 30 s.
+- **Plan 26, earned speed** (was 25): boost pads, slipstream and boost boxes, their flags and mask,
+  the bots' use of them, the client's effects. It ends with the lap tuned to about 30 s. It moved
+  behind the new handling ([car handling](2026-11-29-car-handling-design.md), plan 25), because
+  its figures are tuned on the physics that plan changes.
 
 ## 11. Not in this spec
 

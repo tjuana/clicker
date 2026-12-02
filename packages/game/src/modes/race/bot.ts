@@ -1,7 +1,7 @@
 import type { Bins } from './bins';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import type { RaceConfig } from './config';
-import { cos, ONE, sin, TILE } from './fixed';
+import { atan2, cos, ONE, sin, TILE, TURN } from './fixed';
 import { point, project, type Track } from './track';
 
 /** The cars in the same bin and the eight round it, `index` itself excluded. */
@@ -126,6 +126,75 @@ function speedLimit(car: Car, along: number, track: Track, config: RaceConfig): 
   return limit;
 }
 
+const wrapSteps = (d: number) => ((d + TURN / 2) & (TURN - 1)) - TURN / 2;
+
+/**
+ * Keys under the tyre model. The wheel is a state with a rate, and the velocity lags the nose, so
+ * the bang-bang of `classic` overshoots. Instead: the nose is aimed past the target by a part of
+ * the angle by which the velocity lags it, a wheel angle that would close the nose's error in
+ * `settle` ticks is worked out, and the key pressed is the one that moves the wheel towards it.
+ */
+function gripKeys(
+  car: Car,
+  target: { x: number; y: number },
+  limit: number,
+  config: RaceConfig,
+  track: Track,
+  here: { along: number; lateral: number },
+): number {
+  const { bot, grip } = config;
+  const gx = target.x - car.x;
+  const gy = target.y - car.y;
+  const toTarget = atan2(gx, gy);
+  const noseErr = wrapSteps(toTarget - car.heading);
+  const speed = Math.sqrt(car.vx * car.vx + car.vy * car.vy) / grip.scale;
+  const moving = speed > bot.leadSpeed;
+  const velErr = moving ? wrapSteps(toTarget - atan2(car.vx, car.vy)) : noseErr;
+
+  if (bot.backOut > 0) {
+    // A nose turned away from where the bot wants to go, at a wall and nearly stopped: a bicycle
+    // cannot turn without moving, so reverse (the wheel then works the other way) until the nose
+    // has come round. Only the car's own state decides, so this stays stateless.
+    const aim = (cos(car.heading) * gx + sin(car.heading) * gy) / ONE;
+    const dist = Math.sqrt(gx * gx + gy * gy);
+    // Reversing only helps when the nose points into the wall, so that backwards is away from it.
+    // With the nose turned from the wall the car drives forward and turns round on the move;
+    // reversing there only pushed it into the wall behind, for ever.
+    const road = point(track, car.piece, here.along, 0).heading;
+    const facing = here.lateral * (cos(road) * sin(car.heading) - sin(road) * cos(car.heading)) > 0;
+    // Two thresholds, so that the bot does not flicker between reversing and driving: it starts
+    // reversing at a wall once the nose is turned far off (cosine under `backIn`) and goes on until
+    // it is well round (cosine back over `backOut`).
+    const start =
+      facing && car.wall > 0 && car.speed < grip.backSpeed && aim * 100 < bot.backIn * dist;
+    // Standing still under the brake counts as reversing: the brake stops the car at exactly 0, and
+    // without this the next tick's gas pushed it back into the wall for ever.
+    const reversing = car.speed < 0 || (car.speed === 0 && (car.keys & BRAKE) !== 0);
+    const goOn = facing && reversing && aim * 100 < bot.backOut * dist;
+    if (start || goOn) {
+      const want = Math.sign(noseErr);
+      // Reversing, the nose turns the other way: press the side opposite the target.
+      return BRAKE | (want > 0 ? LEFT : RIGHT);
+    }
+  }
+
+  // Aim the nose past the target by the part of the velocity's lag that `lead` asks for.
+  const goal =
+    noseErr + Math.trunc((bot.lead * Math.max(-bot.leadMax, Math.min(bot.leadMax, velErr))) / 100);
+  // Heading steps a tick are forward speed x wheel / wheelbase, so this wheel angle closes `goal`
+  // in `settle` ticks; slow, it is the lock that limits.
+  // While the car is still rolling backwards (the gas is slowing it) the wheel works the other way.
+  const wheel =
+    (car.speed < 0 ? -1 : 1) *
+    Math.trunc((goal * grip.wheelbase) / (Math.max(speed, bot.minSpeed) * bot.settle));
+  let keys = 0;
+  if (wheel > car.steer + bot.wheelBand) keys |= RIGHT;
+  else if (wheel < car.steer - bot.wheelBand) keys |= LEFT;
+  if (car.speed < limit) keys |= GAS;
+  else if (car.speed > limit + config.brake) keys |= BRAKE;
+  return keys;
+}
+
 /**
  * The key mask of bot `index` for this tick: steer at a point on its lane a little ahead, with
  * the gas down until the speed it may hold, the brake down when it is far over. `bins` are the
@@ -154,12 +223,12 @@ export function decide(
     at = (at + 1) % pieces.length;
   }
   const target = point(track, at, along, lane);
+  const limit = speedLimit(car, here.along, track, config);
+  if (config.handling === 'grip') return gripKeys(car, target, limit, config, track, here);
   // The cross product's sign says which side the target is on; no angle is ever computed.
   const cross = Math.trunc(
     (cos(car.heading) * (target.y - car.y) - sin(car.heading) * (target.x - car.x)) / ONE,
   );
-
-  const limit = speedLimit(car, here.along, track, config);
   let keys = 0;
   if (cross > bot.deadZone) keys |= RIGHT;
   else if (cross < -bot.deadZone) keys |= LEFT;
