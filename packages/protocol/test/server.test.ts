@@ -118,6 +118,16 @@ describe('toSnapshot', () => {
     expect(snapshot.notice).toBeNull();
   });
 
+  it.each(['round_aborted', 'round_stopped'] as const)(
+    'carries the notice %s through its schema',
+    (notice) => {
+      const snapshot = toSnapshot({ ...playedRoom(), phase: 'lobby', notice }, 1000);
+
+      expect(snapshot.notice).toBe(notice);
+      expect(parseServerMessage(JSON.stringify(snapshot))).toEqual(snapshot);
+    },
+  );
+
   it('passes its own schema for a room stored before players had the bot flag', () => {
     const { bot: _bot, ...legacy } = playedRoom().players['secret-1'] as Player;
     const stored = { ...playedRoom(), players: { 'secret-1': legacy as Player } };

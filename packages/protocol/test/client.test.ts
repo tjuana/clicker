@@ -160,6 +160,10 @@ describe('parseClientMessage', () => {
     }
   });
 
+  it('is at version 6, the one that knows round_stopped', () => {
+    expect(PROTOCOL_VERSION).toBe(6);
+  });
+
   it('rejects a message with a mismatched protocol version', () => {
     const raw = encode({ v: PROTOCOL_VERSION + 1, type: 'start' });
 
@@ -206,6 +210,8 @@ describe('parseClientMessage', () => {
     { type: 'setTrack', track: 'ring' },
     { type: 'addBot' },
     { type: 'removeBot' },
+    { type: 'stopRound' },
+    { type: 'restartRound' },
     { type: 'resync' },
     { type: 'input', input: { type: 'turn', side: 'left' } },
     { type: 'input', input: { type: 'turn', side: 'right' } },
@@ -246,6 +252,8 @@ describe('parseClientMessage', () => {
     ['a wall input without a state', { type: 'input', input: { type: 'wall' } }],
     ['a wall input with a state as text', { type: 'input', input: { type: 'wall', on: 'yes' } }],
     ['an extra field in addBot', { type: 'addBot', count: 5 }],
+    ['an extra field in stopRound', { type: 'stopRound', sure: true }],
+    ['an extra field in restartRound', { type: 'restartRound', track: 'ring' }],
     ['an extra field in resync', { type: 'resync', since: 3 }],
   ])('rejects %s', (_label, message) => {
     expect(parseClientMessage(encode({ v: PROTOCOL_VERSION, ...message }))).toEqual({

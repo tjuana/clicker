@@ -12,9 +12,10 @@ export const MAX_NAME_LENGTH = 20;
  * snapshot's `data` gained a required `walls`, which a strict version-2 client rejects. 4: the
  * ring race. `full` and `delta` became variants on a required `mode`, which a version-3 client
  * does not know to read and a version-4 client would not find in its frames. 5: the race's lobby data gained a required
- * `track`, which a strict version-4 client rejects.
+ * `track`, which a strict version-4 client rejects. 6: the snapshot's notice gained
+ * `round_stopped`, which a strict version-5 client rejects.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 const encoder = new TextEncoder();
 
@@ -92,6 +93,12 @@ export const setWallsSchema = v.strictObject({
 });
 export const addBotSchema = v.strictObject({ v: versionSchema, type: v.literal('addBot') });
 export const removeBotSchema = v.strictObject({ v: versionSchema, type: v.literal('removeBot') });
+/** The host ends the round for everyone, or ends it and starts the next one at once. */
+export const stopRoundSchema = v.strictObject({ v: versionSchema, type: v.literal('stopRound') });
+export const restartRoundSchema = v.strictObject({
+  v: versionSchema,
+  type: v.literal('restartRound'),
+});
 /** The client noticed a gap in tick numbers and asks for the whole state again. */
 export const resyncSchema = v.strictObject({ v: versionSchema, type: v.literal('resync') });
 
@@ -105,6 +112,8 @@ export const clientMessageSchema = v.variant('type', [
   setWallsSchema,
   addBotSchema,
   removeBotSchema,
+  stopRoundSchema,
+  restartRoundSchema,
   resyncSchema,
 ]);
 

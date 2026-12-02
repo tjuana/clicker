@@ -4,6 +4,7 @@ import { TRACK_IDS } from '../modes/race/tracks';
 import { advance } from './advance';
 import type { Command, ErrorCode, GameEvent, InputCommand, JoinCommand } from './commands';
 import { configFor, DEFAULT_CONFIG, type GameConfig } from './config';
+import { abortRound } from './recovery';
 import type { Player, RoomState } from './state';
 
 export interface ApplyResult {
@@ -54,6 +55,10 @@ function handle(state: RoomState, command: Command, now: number, config: GameCon
       return leave(state, command.playerId, command.connectionId, now);
     case 'start':
       return start(state, command.playerId, now, config);
+    case 'stopRound':
+      return stopRound(state, command.playerId);
+    case 'restartRound':
+      return restartRound(state, command.playerId, now, config);
     case 'input':
       return input(state, command, now, config);
   }
@@ -324,6 +329,41 @@ function step(state: RoomState): ApplyResult {
       } as GameEvent,
     ],
   };
+}
+
+/** The guard of both: the host, and only while a round is on. */
+function roundHostOnly(state: RoomState, playerId: string): ApplyResult | null {
+  if (state.players[playerId] === undefined) return reject(state, playerId, 'not_joined');
+  if (!state.hosts.includes(playerId)) return reject(state, playerId, 'not_host');
+  if (state.phase !== 'countdown' && state.phase !== 'running')
+    return reject(state, playerId, 'wrong_phase');
+  return null;
+}
+
+/** Everyone back to the lobby, no results; the notice tells them it was the host. */
+function stopRound(state: RoomState, playerId: string): ApplyResult {
+  const refused = roundHostOnly(state, playerId);
+  if (refused !== null) return refused;
+  return {
+    state: abortRound(state, 'round_stopped'),
+    events: [{ type: 'phaseChanged', phase: 'lobby' }],
+  };
+}
+
+/**
+ * Abort, then the ordinary start, in one `apply`: nobody sees the lobby in between, and the
+ * countdown is built in one place.
+ */
+function restartRound(
+  state: RoomState,
+  playerId: string,
+  now: number,
+  config: GameConfig,
+): ApplyResult {
+  const refused = roundHostOnly(state, playerId);
+  if (refused !== null) return refused;
+  // The abort's notice is replaced by the start's null, and its lobby phase is never announced.
+  return start(abortRound(state), playerId, now, config);
 }
 
 function start(state: RoomState, playerId: string, now: number, config: GameConfig): ApplyResult {
