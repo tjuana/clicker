@@ -39,7 +39,7 @@ car is slow to recover, and four rules of today's model are why:
 |---|---|
 | Model | **A kinematic bicycle on tyres with a grip limit** (the owner, 2026-11-29). Velocity is its own vector; the nose turns along a radius set by the wheel; the tyres pull the velocity towards the nose up to a limit, past which the car slides. |
 | Walls | The wall takes only the part of the velocity going into it, with a small bounce; the car slides along it; its nose is never turned round. |
-| Comparing | Old and new handling side by side in the lobby, as the two widths were: the owner drives both and chooses. The loser is deleted afterwards. |
+| Comparing | Old and new handling side by side in the lobby. **Both stay** (the owner, 2026-12-02: "обе физики оставь"): the host picks one per race; `classic` is the default. |
 | Prediction | The client will predict its own car with the same rules, **after** this spec, in its own plan (the owner, 2026-11-29). The physics is designed so that is possible: integer, deterministic, one car's step independent of anything but the track and the other cars' positions. |
 | The car model | Codex is replacing the car model in the client. The capsule (`radius`, `reach`) is fitted to the new model when it lands on `main`, not before; nothing here touches the client's scene. |
 
@@ -111,8 +111,12 @@ twenty bots finish three laps of both tracks without pile-ups, with laps in a st
 
 A room setting `handling`, `classic` or `grip`, set by the host in the lobby like the track, stored
 with the room, read by the race when it starts. The lobby's race data carries it, so the protocol
-goes to version 6. After the owner chooses, the loser and the setting are deleted; the protocol
-version is not reused.
+goes to version 6. Both handlings stay as a lasting choice (the owner, 2026-12-02); `classic` is the
+default, so a room nobody touches races as before.
+
+A car flying off one of the flight pads (Codex's PR #2, merged before this plan) counts as on the
+road in both physics: one `onRoad(track, car)` in `track.ts` decides it for `driveClassic` and
+`driveGrip` alike.
 
 ## 8. Tests
 

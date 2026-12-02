@@ -126,14 +126,13 @@ server.ts}`, `apps/game/src/worker/room.ts`, their tests.
 - [ ] `pnpm check`, `pnpm typecheck`, `pnpm test`, the e2e suite on a free port; counts recorded.
 - [ ] Opus review of `main...plan-25-car-handling` (`review-and-merge`), every finding reproduced
   before it is fixed.
-- [ ] The owner drives both handlings over the LAN from this worktree's dev server (`vite dev --host`
-  on a port of its own: the main working tree is Codex's), with bots, and chooses.
-- [ ] Merging waits for the owner: `main`'s working tree is in use by Codex.
+- [x] The owner chose before driving: both handlings stay (2026-12-02).
+- [x] Merged into `main` from a worktree of its own: `main`'s working tree is Codex's.
 
-### Task 6 (`engine`, after the owner's choice)
+### Task 6 — dropped
 
-- [ ] The chosen handling stays, the other goes, with the setting and its lobby choice; the
-  protocol version is not reused. Commit: `feat: the race drives with the handling the owner chose`.
+Both handlings stay as a lasting lobby choice, `classic` by default (the owner, 2026-12-02:
+"обе физики оставь").
 
 ---
 
@@ -147,6 +146,10 @@ server.ts}`, `apps/game/src/worker/room.ts`, their tests.
 - **The runtime purity test had no race at all;** it now runs a sealed race under each handling.
 - **The grip bot's reversing rule changed in review** (below): it reverses only with its nose into
   the wall, in a band from over 73° off to within 45°.
+- **Rebased onto Codex's flight pads** (PR #2, merged first): four conflict hunks, both sides kept;
+  the flight rule moved into one `onRoad(track, car)` in `track.ts`, used by both physics, with a
+  test that a flying car keeps the road's speed on the verge in each (red with the rule removed).
+- **Both handlings stay;** Task 6 was dropped.
 
 ## What the review found
 
