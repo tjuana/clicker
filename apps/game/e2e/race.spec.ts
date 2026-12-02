@@ -128,7 +128,7 @@ test('the race fetches its models once, in the lobby, and keeps them through the
   // Counted at the results, not at the start: by then every render of the race has happened, so
   // no refetch can still be on its way, whatever the order of the browser's events.
   await endOfRound(page);
-  expect(fetched.get('raceCarRed.glb')).toBe(1);
+  expect(fetched.get('monolith-bolid.glb')).toBe(1);
   for (const [name, times] of fetched) expect(times, name).toBe(1);
 });
 

@@ -4,6 +4,7 @@ import { decide } from './bot';
 import { bump } from './bump';
 import { type Car, drive, onField } from './car';
 import type { RaceConfig } from './config';
+import { FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH } from './flight';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
@@ -101,6 +102,8 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
     Object.assign(car, {
       ...spot,
       speed: 0,
+      flightTicks: 0,
+      onPad: false,
       lap: 0,
       keys: 0,
       finish: null,
@@ -191,6 +194,18 @@ export function stepRace(
     const car = live[i] as Car;
     const moved = walk(track, car.piece, car.x, car.y);
     car.piece = moved.piece;
+    const pad = FLIGHT_PADS[track.id]?.[moved.piece];
+    const length = track.pieces[moved.piece]?.length ?? 0;
+    const inside =
+      pad !== undefined &&
+      Math.abs(moved.along - length / 2) <= PAD_HALF_LENGTH &&
+      Math.abs(moved.lateral - pad) <= PAD_HALF_WIDTH;
+    if (inside && !car.onPad && car.finish === null) {
+      car.flightTicks = 3 * config.ticksPerSecond;
+    } else if (car.flightTicks) {
+      car.flightTicks--;
+    }
+    car.onPad = inside;
     crossings[i] = (crossings[i] as number) + moved.crossed;
   }
 

@@ -52,6 +52,7 @@ export {
   type TrackId,
   TURN,
 } from './modes/race';
+export { FLIGHT_PADS, FLYING, PAD_HALF_LENGTH, PAD_HALF_WIDTH } from './modes/race/flight';
 export { type ApplyResult, apply } from './room/apply';
 export type {
   Command,

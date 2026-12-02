@@ -11,11 +11,11 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
-import car from '../public/race/raceCarRed.glb?inline';
+import car from '../public/race/monolith-bolid.glb?inline';
 import type { Sample } from '../src/client/race/timeline';
 import { SLOT_COLOURS } from '../src/client/scene/look';
 import { bakeCar, carYaw, chasePlace, paintBodies, poseCars } from '../src/client/scene/race-cars';
-import { CAR, CHASE } from '../src/client/scene/race-look';
+import { CAR, CHASE, ROAD_Y } from '../src/client/scene/race-look';
 
 async function loadCar(): Promise<Object3D> {
   const bytes = Uint8Array.from(atob(car.slice(car.indexOf(',') + 1)), (c) => c.charCodeAt(0));
@@ -28,7 +28,7 @@ function nose(heading: number): Vector3 {
 }
 
 describe('the baked car', () => {
-  it('is 0.3 tile long, centred on its footprint with the wheels on the ground', async () => {
+  it('is 0.3 tile long, centred on its footprint with its lowest point at local y = 0', async () => {
     const parts = await bakeCar(await loadCar());
     const box = new Box3();
     for (const part of parts) {
@@ -41,7 +41,7 @@ describe('the baked car', () => {
     expect((box.min.z + box.max.z) / 2).toBeCloseTo(0, 4);
   });
 
-  it('is drawn no wider than the two circles it collides as, so it never sinks into a barrier', async () => {
+  it('is drawn no wider than its collision capsule, so it never sinks into a barrier', async () => {
     const parts = await bakeCar(await loadCar());
     const box = new Box3();
     for (const part of parts) {
@@ -64,7 +64,7 @@ describe('the baked car', () => {
 
 describe('which way the car faces', () => {
   it('points its nose along the heading: east at 0, south a quarter turn on', () => {
-    // The Kit's car faces +z while its tiles face -z: with the tiles' turn alone it drove backwards.
+    // The model faces +z at rest.
     const east = nose(0);
     expect([east.x, east.z]).toEqual([expect.closeTo(1, 6), expect.closeTo(0, 6)]);
     const south = nose(TURN / 4);
@@ -99,8 +99,8 @@ describe('posing the cars', () => {
   it('puts a car at the instance of its slot, in tiles, and hides the slots not in the race', () => {
     const m = mesh();
     poseCars([m], sample([3, 1]));
-    expect(where(m, 3).toArray()).toEqual([1, 0, 2]);
-    expect(where(m, 1).toArray()).toEqual([2, 0, 2]);
+    expect(where(m, 3).toArray()).toEqual([1, expect.closeTo(ROAD_Y + CAR.rideHeight, 6), 2]);
+    expect(where(m, 1).toArray()).toEqual([2, expect.closeTo(ROAD_Y + CAR.rideHeight, 6), 2]);
     const gone = new Matrix4();
     m.getMatrixAt(0, gone);
     expect(gone.determinant()).toBe(0);

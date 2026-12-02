@@ -8,6 +8,8 @@ export const LEFT = 4;
 export const RIGHT = 8;
 
 export interface Car {
+  flightTicks?: number;
+  onPad?: boolean;
   slot: number;
   /** The id other players see; the secret one never reaches the rules. */
   publicId: string;
@@ -83,7 +85,9 @@ function steer(car: Car, config: RaceConfig): void {
  * Returns how the start line was crossed on the way, +1 forward and -1 backward.
  */
 export function drive(car: Car, track: Track, config: RaceConfig): number {
-  const onRoad = Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
+  const onRoad =
+    (car.flightTicks ?? 0) > 0 ||
+    Math.abs(walk(track, car.piece, car.x, car.y).lateral) <= track.road;
   const top = Math.round(((onRoad ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
   accelerate(car, config, top);
   if (!onRoad && car.speed > config.grassSpeed) {

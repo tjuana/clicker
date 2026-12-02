@@ -105,13 +105,12 @@ export const OVERVIEW = {
 export const CAR = {
   /** Nose to tail in tiles; a lane is 0.69 wide, so a car takes under half of it. */
   length: 0.3,
-  /**
-   * The Kit's car is 0.162 tile wide but collides as two circles 0.13 wide: drawn at full width it
-   * sinks 0.026 into a barrier and overlaps a neighbour by 0.032. Only the width shrinks; the
-   * length already matches the collision.
-   */
-  widthScale: 0.85,
-  /** The Kit names the body material `red`; it is made white so the slot colour is what shows. */
+  /** Fit the visual footprint to the width of the collision capsule. */
+  widthScale: 0.61,
+  /** Leave suspension clearance below the chassis. */
+  rideHeight: 0.012,
+  flightLift: 0.12,
+  /** This material is made white so the slot colour tints the livery. */
   bodyMaterial: 'red',
   /** Instances per mesh: the room seats twenty and a slot beyond this is not drawn. */
   capacity: 20,
@@ -122,10 +121,10 @@ export const CAR = {
  * it: a camera nailed to the car shakes the whole picture with every correction the car makes.
  */
 export const CHASE = {
-  behind: 1.1,
-  above: 0.45,
+  behind: 0.67,
+  above: 0.29,
   /** How far ahead of the car, and how high, the camera looks. */
-  ahead: 0.8,
+  ahead: 0.51,
   lookHeight: 0.05,
   /** Per second; the share of the gap closed each frame is `1 - exp(-ease * dt)`. */
   ease: 6,

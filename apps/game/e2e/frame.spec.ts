@@ -8,7 +8,8 @@ import { type Browser, type BrowserContext, expect, type Page, test } from '@pla
  * the count does not depend on what is alive either, because a dead particle is still drawn,
  * collapsed to a point.
  */
-const RACE_CALLS = 17;
+// Wheels and their shadows, turbine plumes and the flight pads add four draws.
+const RACE_CALLS = 21;
 /**
  * The arena: 30 draws at most. Each is one of: the scene (grid, walls, bikes, the floor's plane,
  * four border boxes: 8), the floor's reflection (three's Reflector draws the arena again without
@@ -35,6 +36,8 @@ async function host(page: Page, mode: 'race' | 'cycles', bots: number, path = '/
   await expect(page.getByTestId('start')).toBeVisible();
   await page.getByTestId(`mode-${mode}`).click();
   await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute('aria-pressed', 'true');
+  // Measure the base race without Temple's optional environment meshes.
+  if (mode === 'race') await page.getByTestId('track-ring').click();
   // One bot at a time, each waited for: clicks in a row would race the snapshots they cause.
   const badges = page.getByTestId('bot-badge');
   for (let seated = 1; seated <= bots; seated += 1) {
