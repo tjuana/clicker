@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 /** The rules' bit for gas; the wire carries masks, so the test names the one it expects. */
 const GAS = 1;
+const RIGHT = 8;
 const RACERS = 4;
 
 /** The masks this tab sent, read off the socket, in order. */
@@ -147,22 +148,24 @@ test('holding W is gas on the wire, the clock runs, four rows at the end', async
   await endOfRound(page);
 });
 
-test('holding the Gas button is gas on the wire, the clock runs, four rows at the end', async ({
-  page,
-}) => {
+test('touch steering combines gas and turn, then releases the car', async ({ page }, info) => {
   const sent = masksSent(page);
-  const { poses } = ownCar(page);
   await startRace(page);
-
-  const gas = page.getByTestId('gas');
-  await expect(gas).toBeEnabled();
-  await gas.hover();
+  const stick = page.getByTestId('joystick');
+  if (!info.project.use.hasTouch) {
+    await expect(stick).toBeHidden();
+    return;
+  }
+  await expect(stick).toBeVisible();
+  const box = await stick.boundingBox();
+  if (!box) throw new Error('Missing joystick');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
   await page.mouse.down();
+  await page.mouse.move(x + box.width / 3, y - box.height / 3);
   await raceIsLive(page);
-  expect(sent).toEqual([GAS]);
-  await carMovesUnderGas(poses);
+  await expect.poll(() => sent.at(-1)).toBe(GAS | RIGHT);
   await page.mouse.up();
-  await expect.poll(() => sent).toEqual([GAS, 0]);
-
-  await endOfRound(page);
+  await expect.poll(() => sent.at(-1)).toBe(0);
 });

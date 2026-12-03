@@ -17,18 +17,18 @@ describe('race keys', () => {
     const keys = createRaceKeys();
     expect(keys.press('KeyW')).toBe(true);
     expect(keys.press('ArrowUp')).toBe(false);
-    expect(keys.press('button-gas')).toBe(false);
+    expect(keys.stick(GAS)).toBe(false);
     expect(keys.release('KeyW')).toBe(false);
     expect(keys.release('ArrowUp')).toBe(false);
     expect(keys.mask()).toBe(GAS);
-    expect(keys.release('button-gas')).toBe(true);
+    expect(keys.stick(0)).toBe(true);
     expect(keys.mask()).toBe(0);
   });
 
   it('does not let a release clear a different bit', () => {
     const keys = createRaceKeys();
     keys.press('KeyW');
-    keys.press('button-left');
+    keys.stick(LEFT);
     expect(keys.release('KeyW')).toBe(true);
     expect(keys.mask()).toBe(LEFT);
   });
