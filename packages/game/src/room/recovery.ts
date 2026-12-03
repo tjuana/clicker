@@ -3,20 +3,21 @@ import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config
 import { HANDLINGS } from '../modes/race/config';
 import type { RaceState } from '../modes/race/state';
 import { TRACK_IDS, TRACKS } from '../modes/race/tracks';
-import type { Player, RoomState } from './state';
+import type { Notice, Player, RoomState } from './state';
 
 /**
- * The round is over before it ended: the server restarted and the in-memory clicks are gone.
- * Only from countdown or running — anywhere else the state comes back untouched.
+ * The round is over before it ended: the server restarted and the in-memory clicks are gone, or
+ * the host stopped it (`round_stopped`). Only from countdown or running — anywhere else the
+ * state comes back untouched.
  */
-export function abortRound(state: RoomState): RoomState {
+export function abortRound(state: RoomState, notice: Notice = 'round_aborted'): RoomState {
   if (state.phase !== 'countdown' && state.phase !== 'running') return state;
 
   return {
     ...state,
     phase: 'lobby',
     round: null,
-    notice: 'round_aborted',
+    notice,
     modeState: modeFor(state.mode).clear(state.modeState, state.settings),
   };
 }

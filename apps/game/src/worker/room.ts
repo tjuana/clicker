@@ -199,6 +199,8 @@ export class Room extends Server<Env> {
       case 'addBot':
       case 'removeBot':
       case 'start':
+      case 'stopRound':
+      case 'restartRound':
         await this.#run({ type: incoming.type, playerId: session.playerId }, connection);
         return;
     }

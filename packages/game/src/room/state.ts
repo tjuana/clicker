@@ -4,7 +4,7 @@ import { DEFAULT_ROOM_SETTINGS, type RoomSettings } from '../modes/cycles/config
 
 export type Phase = 'lobby' | 'countdown' | 'running' | 'results';
 
-export type Notice = 'round_aborted';
+export type Notice = 'round_aborted' | 'round_stopped';
 
 /** Generic room player. Nothing about a specific game belongs here. */
 export interface Player {

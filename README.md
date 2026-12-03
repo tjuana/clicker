@@ -75,7 +75,7 @@ single deploy.
 A game is a directory under `packages/game/src/modes/` behind the `Mode` interface — derived from
 the clicker and the light cycles once both existed — plus its schemas in `packages/protocol` and its
 screens on the client. It does not touch the room, the message envelope or the lobby. Input travels
-as a generic `input` command only the mode interprets, and a protocol version (now 6) tells an old
+as a generic `input` command only the mode interprets, and a protocol version (now 7) tells an old
 tab to reload instead of letting it misread a message in silence.
 
 What comes next is in [docs/superpowers/specs](docs/superpowers/specs/): proposals for a textured
@@ -107,9 +107,9 @@ pnpm --filter @clicker/app run deploy     # build and publish to Cloudflare
 
 | Part | State |
 |---|---|
-| Game rules (`packages/game`) | clicker, light cycles and the race, 540 tests |
-| Wire format (`packages/protocol`) | version 6, 137 tests |
-| Room server and client (`apps/game`) | 414 tests, including integration tests in the Workers runtime |
+| Game rules (`packages/game`) | clicker, light cycles and the race, 555 tests |
+| Wire format (`packages/protocol`) | version 7, 143 tests |
+| Room server and client (`apps/game`) | 417 tests, including integration tests in the Workers runtime |
 | End to end | a clicker round, a light-cycle round against bots, walls on a key, a race, the track picker, and the draw calls of a frame, desktop and phone |
 | Deploy | every push to `main`, through Cloudflare Workers Builds |
 
