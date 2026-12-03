@@ -44,6 +44,8 @@ test('only the host has stop and restart; each needs a second tap, and the lobby
   await expect(guest.getByTestId('round-controls')).toHaveCount(0);
 
   // The first tap only asks; the race goes on.
+  await expect(host.getByTestId('round-stop')).toBeHidden();
+  await host.getByTestId('round-menu').click();
   await host.getByTestId('round-stop').click();
   await expect(host.getByTestId('round-stop')).toHaveText('Sure?');
   // Nothing slow between the two taps: "Sure?" lasts three seconds.
@@ -60,6 +62,8 @@ test('only the host has stop and restart; each needs a second tap, and the lobby
   await host.getByTestId('start').click();
   await expect(host.getByTestId('hud')).toBeVisible();
   await expect(guest.getByTestId('hud')).toBeVisible();
+  await expect(host.getByTestId('round-restart')).toBeHidden();
+  await host.getByTestId('round-menu').click();
   await host.getByTestId('round-restart').click();
   await expect(host.getByTestId('round-restart')).toHaveText('Sure?');
   await expect(host.getByTestId('start')).toHaveCount(0);

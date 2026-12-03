@@ -39,7 +39,7 @@ export const strings = {
   reconnecting: 'Reconnecting…',
   roundAborted: 'The round was interrupted. Start a new one.',
   roundStopped: 'The host stopped the round.',
-  roundControls: { stop: 'Stop', restart: 'Restart', sure: 'Sure?' },
+  roundControls: { menu: 'Round controls', stop: 'Stop', restart: 'Restart', sure: 'Sure?' },
   nobodyClicked: 'Nobody clicked',
   wins: 'wins!',
   resultsHeaders: {
