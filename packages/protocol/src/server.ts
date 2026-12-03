@@ -121,7 +121,7 @@ const snapshotFields = {
     }),
   ),
   round: v.nullable(v.strictObject({ goAt: v.number(), endsAt: v.number() })),
-  notice: v.nullable(v.literal('round_aborted')),
+  notice: v.nullable(v.picklist(['round_aborted', 'round_stopped'])),
 };
 
 /** The data is tied to the mode: a light-cycle snapshot carrying scores is a bug, not a message. */

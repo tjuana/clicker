@@ -38,6 +38,8 @@ export const strings = {
   connecting: 'Connecting…',
   reconnecting: 'Reconnecting…',
   roundAborted: 'The round was interrupted. Start a new one.',
+  roundStopped: 'The host stopped the round.',
+  roundControls: { stop: 'Stop', restart: 'Restart', sure: 'Sure?' },
   nobodyClicked: 'Nobody clicked',
   wins: 'wins!',
   resultsHeaders: {
@@ -47,6 +49,10 @@ export const strings = {
   },
   sceneFailed: 'The 3D view could not be loaded. The game goes on without it.',
   ringRace: {
+    joystick: 'Drag up to accelerate, down to brake, left or right to steer',
+    flight: 'Flight',
+    speed: 'Speed',
+    reverse: 'Reverse',
     laps: 'Laps',
     bestLap: 'Best lap',
     time: 'Time',
@@ -68,7 +74,10 @@ export const strings = {
       goal: 'Three laps round the track. First across the line wins; the rest finish when the clock runs out.',
       rows: [
         ['W / S  or  \u2191 / \u2193', 'Gas and brake. Hold the brake at a standstill to reverse.'],
-        ['A / D  or  \u2190 / \u2192', 'Steer. On a phone, use the buttons under the track.'],
+        [
+          'A / D  or  \u2190 / \u2192',
+          'Steer. On a phone, drag the stick up for gas, down to brake and sideways to steer.',
+        ],
         ['Grass', 'Slows you down. Walls and other cars do too.'],
       ] as const,
     },

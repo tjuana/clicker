@@ -11,6 +11,8 @@ type Message<T extends ClientMessage['type']> = Extract<ClientMessage, { type: T
 
 export interface Connection {
   start: () => void;
+  stopRound: () => void;
+  restartRound: () => void;
   click: () => void;
   turn: (side: 'left' | 'right') => void;
   boost: () => void;
@@ -100,6 +102,8 @@ export function connect(roomId: string, name: string): Connection {
       useClient.getState().clearError();
       send({ v: PROTOCOL_VERSION, type: 'start' });
     },
+    stopRound: () => command({ type: 'stopRound' }),
+    restartRound: () => command({ type: 'restartRound' }),
     click: () => {
       useClient.getState().clearError();
       if (send({ v: PROTOCOL_VERSION, type: 'input', input: { type: 'click' } })) {

@@ -12,6 +12,7 @@ import { Lobby } from './screens/lobby';
 import { RaceArena } from './screens/race-arena';
 import { RaceResults } from './screens/race-room';
 import { Results } from './screens/results';
+import { RoundControls } from './screens/round-controls';
 import { useClient } from './store';
 import { strings } from './strings';
 import { theme } from './theme';
@@ -38,6 +39,9 @@ function Notices() {
       ) : null}
       {status === 'reconnecting' ? (
         <Banner text={strings.reconnecting} background={theme.gold} color={theme.bg} />
+      ) : null}
+      {notice === 'round_stopped' ? (
+        <Banner text={strings.roundStopped} background={theme.gold} color={theme.bg} />
       ) : null}
       {notice === 'round_aborted' ? (
         <Banner text={strings.roundAborted} background={theme.danger} color={theme.text} />
@@ -75,6 +79,8 @@ function Room({ roomId, onLeave }: { roomId: string; onLeave: () => void }) {
 
   const changeName = useCallback(() => setShowJoin(true), []);
   const start = useCallback(() => connectionRef.current?.start(), []);
+  const stopRound = useCallback(() => connectionRef.current?.stopRound(), []);
+  const restartRound = useCallback(() => connectionRef.current?.restartRound(), []);
   const click = useCallback(() => connectionRef.current?.click(), []);
   const turn = useCallback((side: 'left' | 'right') => connectionRef.current?.turn(side), []);
   const boost = useCallback(() => connectionRef.current?.boost(), []);
@@ -99,6 +105,9 @@ function Room({ roomId, onLeave }: { roomId: string; onLeave: () => void }) {
     <>
       <Notices />
       <FrameReadout />
+      {isHost && (snapshot?.phase === 'countdown' || snapshot?.phase === 'running') ? (
+        <RoundControls onStop={stopRound} onRestart={restartRound} />
+      ) : null}
       {/* No snapshot yet: the room is still saying hello. Show a lobby of just the player themselves. */}
       {snapshot === null || snapshot.phase === 'lobby' ? (
         <Lobby

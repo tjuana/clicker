@@ -25,8 +25,9 @@ export const MAX_NAME_LENGTH = 20;
  * `track`, which a strict version-4 client rejects. 6: the race's lobby data gained a required `handling`, which a
  * strict version-5 client rejects; bit 4 of a car's flags (`FLYING`, a car over a
  * flight pad) travels in the same release.
+ * 7: a host can stop or restart the round. Version 6 rejects the round_stopped notice.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 const encoder = new TextEncoder();
 
@@ -110,6 +111,12 @@ export const setWallsSchema = v.strictObject({
 });
 export const addBotSchema = v.strictObject({ v: versionSchema, type: v.literal('addBot') });
 export const removeBotSchema = v.strictObject({ v: versionSchema, type: v.literal('removeBot') });
+/** The host ends the round for everyone, or ends it and starts the next one at once. */
+export const stopRoundSchema = v.strictObject({ v: versionSchema, type: v.literal('stopRound') });
+export const restartRoundSchema = v.strictObject({
+  v: versionSchema,
+  type: v.literal('restartRound'),
+});
 /** The client noticed a gap in tick numbers and asks for the whole state again. */
 export const resyncSchema = v.strictObject({ v: versionSchema, type: v.literal('resync') });
 
@@ -124,6 +131,8 @@ export const clientMessageSchema = v.variant('type', [
   setWallsSchema,
   addBotSchema,
   removeBotSchema,
+  stopRoundSchema,
+  restartRoundSchema,
   resyncSchema,
 ]);
 

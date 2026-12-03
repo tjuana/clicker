@@ -23,6 +23,8 @@ export type Command =
   | JoinCommand
   | { type: 'leave'; playerId: string; connectionId: string }
   | { type: 'start'; playerId: string }
+  | { type: 'stopRound'; playerId: string }
+  | { type: 'restartRound'; playerId: string }
   | InputCommand
   | { type: 'tick' }
   | { type: 'step' }

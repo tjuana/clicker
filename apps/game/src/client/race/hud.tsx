@@ -1,10 +1,11 @@
-import { FINISHED } from '@clicker/game';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { FINISHED, FLYING, RACE } from '@clicker/game';
+import { useEffect, useRef, useState } from 'react';
+import { useMuted } from '../audio/mute';
 import { raceColour } from '../slots';
 import { useClient } from '../store';
 import { strings } from '../strings';
-import { theme } from '../theme';
 import { bestAfterEvents, formatTicks, lapShown, placeOf, slotOfId } from './format';
+import { LEADERS } from './hud-config';
 import { onRaceEvents, useRace } from './store';
 
 /**
@@ -16,25 +17,6 @@ function useOwnSlot(): number {
   return useRace((state) => (state.model === null ? -1 : slotOfId(state.model.info, you)));
 }
 
-const bar: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 12,
-  justifyContent: 'space-between',
-  padding: '10px 14px',
-  background: theme.surface,
-  borderBottom: `1px solid ${theme.border}`,
-  // Digits change every tick: proportional ones would make the row twitch.
-  fontVariantNumeric: 'tabular-nums',
-};
-
-/** Over a bright scene plain text would vanish; a backing veil keeps it readable. */
-const veil: CSSProperties = {
-  background: 'rgba(11, 13, 20, 0.6)',
-  borderRadius: 8,
-  padding: '4px 10px',
-};
-
 function Lap() {
   const slot = useOwnSlot();
   const text = useRace((state) => {
@@ -45,7 +27,7 @@ function Lap() {
   });
   return (
     <span data-testid="hud-lap">
-      {strings.ringRace.lap}: <strong>{text || strings.ringRace.noLap}</strong>
+      <small>{strings.ringRace.lap}</small> <strong>{text || strings.ringRace.noLap}</strong>
     </span>
   );
 }
@@ -56,10 +38,10 @@ function Place() {
   const total = useRace((state) => state.model?.order.length ?? 0);
   return (
     <span data-testid="hud-place">
-      {strings.ringRace.place}:{' '}
+      <small>{strings.ringRace.place}</small>{' '}
       <strong>
         {place === 0 ? strings.ringRace.noLap : place}
-        {total > 0 ? ` ${strings.ringRace.of} ${total}` : ''}
+        {total > 0 ? <em> / {total}</em> : ''}
       </strong>
     </span>
   );
@@ -72,7 +54,7 @@ function RaceTime() {
   );
   return (
     <span data-testid="hud-time">
-      {strings.ringRace.raceTime}: <strong>{text || strings.ringRace.noLap}</strong>
+      <small>{strings.ringRace.raceTime}</small> <strong>{text || strings.ringRace.noLap}</strong>
     </span>
   );
 }
@@ -105,19 +87,61 @@ function BestLap() {
   const text = formatTicks(shown, tickMs);
   return (
     <span data-testid="hud-best">
-      {strings.ringRace.bestLap}: <strong>{text || strings.ringRace.noLap}</strong>
+      <small>{strings.ringRace.bestLap}</small> <strong>{text || strings.ringRace.noLap}</strong>
     </span>
   );
 }
 
-/** Lap, place, time and best lap in one wrapping row. */
 export function RaceBar() {
+  const muted = useMuted((s) => s.muted);
+  const toggle = useMuted((s) => s.toggle);
   return (
-    <div data-testid="hud" style={bar}>
-      <Lap />
-      <Place />
-      <RaceTime />
-      <BestLap />
+    <div className="race-bar" data-testid="hud">
+      <div className="race-rank">
+        <Place />
+        <Lap />
+      </div>
+      <div className="race-clock">
+        <RaceTime />
+        <BestLap />
+      </div>
+      <button
+        type="button"
+        className="race-audio"
+        data-testid="mute"
+        data-muted={muted}
+        aria-pressed={!muted}
+        onClick={toggle}
+      >
+        {muted ? strings.cycles.soundOff : strings.cycles.soundOn}
+      </button>
+    </div>
+  );
+}
+
+export function Speed() {
+  const slot = useOwnSlot();
+  const speed = useRace((s) =>
+    Math.round(((s.model?.cars.get(slot)?.speed ?? 0) * 100) / RACE.topSpeed),
+  );
+  const flying = useRace((s) => Boolean((s.model?.cars.get(slot)?.flags ?? 0) & FLYING));
+  if (slot < 0) return null;
+  return (
+    <div className="race-speed" data-flight={flying}>
+      <small>
+        {flying
+          ? strings.ringRace.flight
+          : speed < 0
+            ? strings.ringRace.reverse
+            : strings.ringRace.speed}
+      </small>
+      <strong>
+        {Math.abs(speed)}
+        <em>%</em>
+      </strong>
+      <div>
+        <i style={{ width: `${Math.min(100, Math.abs(speed))}%` }} />
+      </div>
     </div>
   );
 }
@@ -126,50 +150,23 @@ export function RaceBar() {
 export function TopFive() {
   // Slots joined into text: a fresh array on every message would make the store re-render this
   // each time, and the order itself changes rarely.
-  const top = useRace((state) => state.model?.order.slice(0, 5).join(',') ?? '');
+  const top = useRace((state) => state.model?.order.slice(0, LEADERS).join(',') ?? '');
   const info = useRace((state) => state.model?.info);
   const players = useClient((state) => state.snapshot?.players);
   const own = useOwnSlot();
-  if (top === '' || info === undefined) return null;
+  if (!top.includes(',') || info === undefined) return null;
 
   return (
-    <ol
-      data-testid="top-five"
-      aria-label={strings.ringRace.topFive}
-      style={{
-        ...veil,
-        position: 'absolute',
-        pointerEvents: 'none',
-        top: 8,
-        right: 8,
-        margin: 0,
-        listStyle: 'none',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        minWidth: 120,
-        maxWidth: '40%',
-        fontSize: 13,
-      }}
-    >
+    <ol data-testid="top-five" aria-label={strings.ringRace.topFive} className="race-leaders">
       {top.split(',').map((text, index) => {
         const slot = Number(text);
         const id = info.get(slot)?.id;
         const name = players?.find((player) => player.id === id)?.name ?? '';
         return (
-          <li key={slot} style={{ display: 'flex', gap: 8 }}>
-            <span style={{ color: theme.muted }}>{index + 1}</span>
-            <span
-              style={{
-                color: raceColour(slot),
-                fontWeight: slot === own ? 700 : 400,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {name}
-            </span>
+          <li key={slot} aria-current={slot === own ? 'true' : undefined}>
+            <span>{index + 1}</span>
+            <i style={{ backgroundColor: raceColour(slot) }} />
+            <b>{name}</b>
           </li>
         );
       })}
@@ -184,10 +181,7 @@ export function FinishedBanner() {
   const place = useRace((state) => (state.model === null ? 0 : placeOf(state.model.order, slot)));
   if (!done) return null;
   return (
-    <strong
-      data-testid="finished"
-      style={{ ...veil, fontSize: 24, color: theme.goldBright, pointerEvents: 'none' }}
-    >
+    <strong data-testid="finished" className="race-finish">
       {strings.ringRace.finishedAt}
       {place}
     </strong>

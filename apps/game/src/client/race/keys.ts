@@ -1,22 +1,18 @@
 import { BRAKE, GAS, LEFT, RIGHT } from '@clicker/game';
 
 /**
- * Every source that can hold a bit: keys and the on-screen buttons. Several sources may hold the
+ * Every source that can hold a bit: keyboard aliases. Several sources may hold the
  * same bit (W and the up arrow), so releasing one must not clear what another still holds.
  */
 export const SOURCE_BITS: Readonly<Record<string, number>> = {
   KeyW: GAS,
   ArrowUp: GAS,
-  'button-gas': GAS,
   KeyS: BRAKE,
   ArrowDown: BRAKE,
-  'button-brake': BRAKE,
   KeyA: LEFT,
   ArrowLeft: LEFT,
-  'button-left': LEFT,
   KeyD: RIGHT,
   ArrowRight: RIGHT,
-  'button-right': RIGHT,
 };
 
 export interface RaceKeys {
@@ -25,13 +21,15 @@ export interface RaceKeys {
   release(source: string): boolean;
   /** Focus lost or tab hidden: no key-up will come for anything held. */
   clear(): boolean;
+  stick(bits: number): boolean;
   mask(): number;
 }
 
 export function createRaceKeys(): RaceKeys {
+  let touch = 0;
   const down = new Set<string>();
   const mask = (): number => {
-    let bits = 0;
+    let bits = touch;
     for (const source of down) bits |= SOURCE_BITS[source] ?? 0;
     return bits;
   };
@@ -43,7 +41,15 @@ export function createRaceKeys(): RaceKeys {
   return {
     press: (source) => (source in SOURCE_BITS ? changed(() => down.add(source)) : false),
     release: (source) => changed(() => down.delete(source)),
-    clear: () => changed(() => down.clear()),
+    stick: (bits) =>
+      changed(() => {
+        touch = bits;
+      }),
+    clear: () =>
+      changed(() => {
+        touch = 0;
+        down.clear();
+      }),
     mask,
   };
 }
