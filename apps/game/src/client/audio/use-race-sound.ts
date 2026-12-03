@@ -1,4 +1,4 @@
-import { FINISHED, RACE } from '@clicker/game';
+import { ARCADE, BOOST, FINISHED, FLYING } from '@clicker/game';
 import { useEffect, useRef } from 'react';
 import { renderDelay } from '../clock-estimate';
 import { onRaceEvents, useRace } from '../race/store';
@@ -51,9 +51,15 @@ export function useRaceSound(gas: () => boolean): void {
       const ratio =
         car === undefined || (car.flags & FINISHED) !== 0
           ? -1
-          : Math.min(1, Math.abs(car.speed) / RACE.topSpeed);
+          : Math.min(1, Math.abs(car.speed) / ARCADE.topSpeed);
       if (ratio < 0) synth.engineOff();
-      else synth.engine(ratio, gasRef.current());
+      else
+        synth.engine(
+          ratio,
+          gasRef.current(),
+          Boolean((car?.flags ?? 0) & FLYING),
+          Boolean((car?.flags ?? 0) & BOOST),
+        );
     };
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {

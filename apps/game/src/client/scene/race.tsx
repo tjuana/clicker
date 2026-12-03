@@ -1,4 +1,4 @@
-import { TILE, TURN } from '@clicker/game';
+import { ARCADE, BOOST, FLYING, TILE, TURN } from '@clicker/game';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { InstancedMesh, Vector3 } from 'three';
@@ -10,7 +10,7 @@ import { createLandingGear } from './flight';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
 import { createRaceEffects } from './race-effects';
-import { ASSETS, CAR, CHASE, DUST, SPARKS } from './race-look';
+import { ASSETS, CAR, CHASE, DUST, OVERVIEW, SPARKS } from './race-look';
 
 const CAR_URL = `${ASSETS}/monolith-bolid.glb`;
 
@@ -77,7 +77,7 @@ export function Racers() {
     const sample = timeline?.sample(performance.now()) ?? null;
     if (model === null || sample === null) return;
     gear.update(sample, delta);
-    poseCars(meshes, sample, gear.lift);
+    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid);
     if (sample.count === 0) return;
 
     const you = useClient.getState().you;
@@ -106,6 +106,15 @@ export function Racers() {
       const k = 1 - Math.exp(-CHASE.ease * Math.min(CHASE.maxDt, delta));
       camera.position.lerp(stand, k);
       look.lerp(target, k);
+    }
+    if ('fov' in camera) {
+      const speed = Math.min(1, Math.max(0, car.speed / ARCADE.topSpeed));
+      const desired =
+        OVERVIEW.fov +
+        CHASE.speedFov * speed ** 2 +
+        (car.flags & BOOST ? 7 : car.flags & FLYING ? 4 : 0);
+      camera.fov += (desired - camera.fov) * (1 - Math.exp(-4 * Math.min(delta, 0.05)));
+      camera.updateProjectionMatrix();
     }
     camera.lookAt(look);
   });

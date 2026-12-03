@@ -5,7 +5,7 @@ import { bump } from './bump';
 import { type Car, onField } from './car';
 import type { RaceConfig } from './config';
 import { drive } from './drive';
-import { FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH } from './flight';
+import { BONUS, lanes, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS } from './flight';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
@@ -103,6 +103,9 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
     Object.assign(car, {
       ...spot,
       speed: 0,
+      boostTicks: 0,
+      oilTicks: 0,
+      resetTicks: 0,
       flightTicks: 0,
       onPad: false,
       vx: 0,
@@ -187,9 +190,34 @@ export function stepRace(
   }
   const crossings = new Int8Array(live.length);
   for (let i = 0; i < live.length; i += 1) {
-    crossings[i] = drive(live[i] as Car, track, config);
+    const car = live[i] as Car;
+    if (car.resetTicks) {
+      car.resetTicks--;
+      if (!car.resetTicks) {
+        const at = project(track, car.piece, car.x, car.y);
+        car.heading = point(track, car.piece, at.along, at.lateral).heading;
+      }
+      continue;
+    }
+    const keys = car.keys;
+    if (car.oilTicks) {
+      car.keys = 0;
+      car.oilTicks--;
+    }
+    const boosted = !!car.boostTicks;
+    if (boosted) car.boostTicks = (car.boostTicks ?? 1) - 1;
+    const tuning = boosted
+      ? {
+          ...config,
+          topSpeed: Math.round(config.topSpeed * BONUS.boostFactor),
+          accel: config.accel * 3,
+        }
+      : config;
+    crossings[i] = drive(car, track, tuning);
+    car.keys = keys;
   }
 
+  const shots: Car[] = [];
   const touchedBefore = Int32Array.from(live, (car) => car.touch);
   bump(live, track.bounds, config);
   // A push can carry a car back over the line it has just crossed. Its piece is then stale and
@@ -199,19 +227,54 @@ export function stepRace(
     const car = live[i] as Car;
     const moved = walk(track, car.piece, car.x, car.y);
     car.piece = moved.piece;
-    const pad = FLIGHT_PADS[track.id]?.[moved.piece];
     const length = track.pieces[moved.piece]?.length ?? 0;
-    const inside =
-      pad !== undefined &&
+    if (car.flightTicks) car.flightTicks--;
+    let inside = false;
+    if (
       Math.abs(moved.along - length / 2) <= PAD_HALF_LENGTH &&
-      Math.abs(moved.lateral - pad) <= PAD_HALF_WIDTH;
-    if (inside && !car.onPad && car.finish === null) {
-      car.flightTicks = 3 * config.ticksPerSecond;
-    } else if (car.flightTicks) {
-      car.flightTicks--;
+      car.finish === null &&
+      !car.resetTicks
+    ) {
+      for (const kind of PAD_KINDS) {
+        if (!config.arcade && kind !== 'flight') continue;
+        const lane = lanes(kind, track.id)[moved.piece];
+        if (lane === undefined || Math.abs(moved.lateral - lane) > PAD_HALF_WIDTH) continue;
+        inside = true;
+        if (car.onPad || car.flightTicks) break;
+        const hz = config.ticksPerSecond;
+        if (kind === 'flight') car.flightTicks = 3 * hz;
+        if (kind === 'boost') car.boostTicks = Math.round(BONUS.boostSeconds * hz);
+        if (kind === 'oil') {
+          car.boostTicks = 0;
+          car.oilTicks = Math.round(BONUS.oilSeconds * hz);
+          car.speed = Math.trunc(car.speed / 2);
+          car.vx = Math.trunc(car.vx / 2);
+          car.vy = Math.trunc(car.vy / 2);
+        }
+        if (kind === 'rocket') shots.push(car);
+        break;
+      }
     }
     car.onPad = inside;
     crossings[i] = (crossings[i] as number) + moved.crossed;
+  }
+  // Resolve after all cars have moved so the result does not depend on iteration order.
+  for (const owner of shots) {
+    let target: Car | undefined;
+    let nearest = BONUS.range;
+    for (const rival of live) {
+      if (rival.finish !== null || rival.flightTicks || rival.resetTicks) continue;
+      const gap = progress(rival, track) - progress(owner, track);
+      if (gap > 0 && gap <= nearest) {
+        target = rival;
+        nearest = gap;
+      }
+    }
+    if (target) {
+      target.speed = target.vx = target.vy = target.turn = target.steer = 0;
+      target.boostTicks = target.oilTicks = 0;
+      target.resetTicks = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
+    }
   }
 
   const changes: RaceChanges = { laps: [], finished: [], bumped: [] };

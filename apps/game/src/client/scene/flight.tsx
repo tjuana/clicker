@@ -1,10 +1,15 @@
 import {
+  BONUS,
   buildTrack,
-  FLIGHT_PADS,
   FLYING,
+  lanes,
   PAD_HALF_LENGTH,
   PAD_HALF_WIDTH,
+  PAD_KINDS,
+  type PadKind,
   point,
+  RESETTING,
+  SLIP,
   TILE,
   TRACKS,
   type TrackId,
@@ -98,6 +103,8 @@ export function createLandingGear() {
   wheels.frustumCulled = jets.frustumCulled = false;
   wheels.count = jets.count = 0;
   const progress = new Float32Array(CAR.capacity);
+  const roll = new Float32Array(CAR.capacity);
+  const skid = new Float32Array(CAR.capacity);
   const lift = new Float32Array(CAR.capacity);
   const spin = new Float32Array(CAR.capacity);
   const chassis = new Object3D();
@@ -107,6 +114,8 @@ export function createLandingGear() {
     wheels,
     jets,
     lift,
+    roll,
+    skid,
     update(sample: Sample, delta: number) {
       const dt = Math.min(delta, 0.05);
       let count = 0;
@@ -117,14 +126,22 @@ export function createLandingGear() {
         const direction = car.flags & FLYING ? 1 : -1;
         const t = Math.max(0, Math.min(1, (progress[slot] ?? 0) + (direction * dt) / 0.42));
         progress[slot] = t;
-        const height = t * t * (3 - 2 * t);
+        const phase =
+          car.flags & RESETTING
+            ? Math.min(1, (roll[slot] ?? 0) / (2 * Math.PI) + dt / BONUS.resetSeconds)
+            : 0;
+        roll[slot] = phase * 2 * Math.PI;
+        skid[slot] =
+          (skid[slot] ?? 0) +
+          ((car.flags & SLIP ? 0.55 : 0) - (skid[slot] ?? 0)) * Math.min(1, dt * 10);
+        const height = t * t * (3 - 2 * t) + 1.5 * Math.sin(Math.PI * phase);
         lift[slot] = height;
         // Gain clearance first. On descent the tyres turn upright before touchdown.
-        const fold = Math.max(0, (height - 0.18) / 0.82);
+        const fold = Math.max(0, (t * t * (3 - 2 * t) - 0.18) / 0.82);
         const angle = ((spin[slot] ?? 0) + (car.speed * 30 * dt) / (TILE * RADIUS)) % (2 * Math.PI);
         spin[slot] = angle;
         chassis.position.set(car.x / TILE, ROAD_Y + height * CAR.flightLift, car.y / TILE);
-        chassis.rotation.y = carYaw(car.heading);
+        chassis.rotation.set(0, carYaw(car.heading) + (skid[slot] ?? 0), roll[slot] ?? 0, 'YXZ');
         chassis.updateMatrix();
         for (let i = 0; i < 4; i++) {
           const side = i % 2 ? 1 : -1;
@@ -157,6 +174,16 @@ export function createLandingGear() {
 }
 
 export function FlightPads({ id }: { id: TrackId }) {
+  return (
+    <>
+      {PAD_KINDS.map((kind) => (
+        <PadSet key={kind} id={id} kind={kind} />
+      ))}
+    </>
+  );
+}
+const padTracks = new Map<TrackId, ReturnType<typeof buildTrack>>();
+function PadSet({ id, kind }: { id: TrackId; kind: PadKind }) {
   const pads = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -166,13 +193,21 @@ export function FlightPads({ id }: { id: TrackId }) {
     if (!ctx || !data) return null;
     ctx.fillStyle = '#113847';
     ctx.fillRect(0, 0, 256, 320);
-    ctx.strokeStyle = '#62edff';
+    ctx.strokeStyle = { flight: '#62edff', boost: '#b2ff50', oil: '#ffb039', rocket: '#ff6350' }[
+      kind
+    ];
     ctx.lineWidth = 7;
     ctx.strokeRect(5, 5, 246, 310);
     ctx.lineWidth = 18;
-    ctx.shadowColor = '#00cfff';
+    ctx.shadowColor = ctx.strokeStyle;
     ctx.shadowBlur = 17;
-    for (const y of [72, 160, 248]) {
+    if (kind !== 'flight') {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.font = 'bold 55px sans-serif';
+      ctx.fillText({ boost: 'TURBO', oil: 'OIL', rocket: 'HIT' }[kind], 128, 210);
+    }
+    for (const y of kind === 'flight' ? [72, 160, 248] : [85]) {
       ctx.beginPath();
       ctx.moveTo(35, y + 23);
       ctx.lineTo(128, y - 22);
@@ -182,8 +217,9 @@ export function FlightPads({ id }: { id: TrackId }) {
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
-    const track = buildTrack(data);
-    const entries = Object.entries(FLIGHT_PADS[id] ?? {});
+    const track = padTracks.get(id) ?? buildTrack(data);
+    padTracks.set(id, track);
+    const entries = Object.entries(lanes(kind, id));
     const geometry = new PlaneGeometry(
       (2 * PAD_HALF_WIDTH) / TILE,
       (2 * PAD_HALF_LENGTH) / TILE,
@@ -204,7 +240,7 @@ export function FlightPads({ id }: { id: TrackId }) {
       mesh.setMatrixAt(i, pose.matrix);
     });
     return mesh;
-  }, [id]);
+  }, [id, kind]);
   useEffect(
     () => () => {
       pads?.geometry.dispose();

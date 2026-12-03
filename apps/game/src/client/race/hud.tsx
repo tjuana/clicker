@@ -1,4 +1,4 @@
-import { FINISHED, FLYING, RACE } from '@clicker/game';
+import { ARCADE, BOOST, FINISHED, FLYING, RESETTING, SLIP } from '@clicker/game';
 import { useEffect, useRef, useState } from 'react';
 import { useMuted } from '../audio/mute';
 import { raceColour } from '../slots';
@@ -122,18 +122,22 @@ export function RaceBar() {
 export function Speed() {
   const slot = useOwnSlot();
   const speed = useRace((s) =>
-    Math.round(((s.model?.cars.get(slot)?.speed ?? 0) * 100) / RACE.topSpeed),
+    Math.round(((s.model?.cars.get(slot)?.speed ?? 0) * 100) / ARCADE.topSpeed),
   );
-  const flying = useRace((s) => Boolean((s.model?.cars.get(slot)?.flags ?? 0) & FLYING));
+  const flags = useRace((s) => s.model?.cars.get(slot)?.flags ?? 0);
+  const flying = Boolean(flags & FLYING);
+  const effect =
+    flags & RESETTING ? 'Recovery' : flags & SLIP ? 'Oil' : flags & BOOST ? 'Turbo' : null;
   if (slot < 0) return null;
   return (
     <div className="race-speed" data-flight={flying}>
       <small>
-        {flying
-          ? strings.ringRace.flight
-          : speed < 0
-            ? strings.ringRace.reverse
-            : strings.ringRace.speed}
+        {effect ??
+          (flying
+            ? strings.ringRace.flight
+            : speed < 0
+              ? strings.ringRace.reverse
+              : strings.ringRace.speed)}
       </small>
       <strong>
         {Math.abs(speed)}

@@ -2,8 +2,8 @@ import type { Mode } from '..';
 import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
-import { GRIP_RACE, RACE, type RaceConfig } from './config';
-import { FLYING } from './flight';
+import { ARCADE, ARCADE_GRIP, type RaceConfig } from './config';
+import { BOOST, FLYING, RESETTING, SLIP } from './flight';
 
 export { HANDLINGS, type Handling } from './config';
 
@@ -25,7 +25,7 @@ const KEYS = GAS | BRAKE | LEFT | RIGHT;
 const built = new Map<string, Track>();
 /** The numbers a race is run by: the car physics is part of the race's state, fixed at the start. */
 function configOf(state: RaceState): RaceConfig {
-  return state.handling === 'grip' ? GRIP_RACE : RACE;
+  return state.handling === 'grip' ? ARCADE_GRIP : ARCADE;
 }
 
 function trackOf(state: RaceState): Track {
@@ -54,6 +54,9 @@ export function carFlags(state: RaceState, car: Car): number {
   const track = trackOf(state);
   const onGrass = Math.abs(walk(track, car.piece, car.x, car.y).lateral) > track.road;
   return (
+    (car.boostTicks ? BOOST : 0) |
+    (car.oilTicks ? SLIP : 0) |
+    (car.resetTicks ? RESETTING : 0) |
     (car.flightTicks ? FLYING : 0) |
     (car.finish !== null ? FINISHED : 0) |
     (onGrass ? ON_GRASS : 0) |

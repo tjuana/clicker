@@ -100,7 +100,7 @@ export interface Synth {
    * frame. It does nothing until the context runs and the recording is decoded, and starts the
    * voice on the first call after that.
    */
-  engine: (speed: number, gas: boolean) => void;
+  engine: (speed: number, gas: boolean, flying?: boolean, boosted?: boolean) => void;
   /** Lets the engine go quiet (a finished car, a hidden tab, the end of the race). */
   engineOff: () => void;
   /** A lap, a finish and a bump, put back by `delay` seconds like the other answers. */
@@ -111,6 +111,9 @@ export interface Synth {
 
 /** The engine's voice: the looping recording through a gain and a low-pass, both set by `engineVoice`. */
 interface Hum {
+  wind: AudioBufferSourceNode;
+  air: GainNode;
+  jet: BiquadFilterNode;
   source: AudioBufferSourceNode;
   amp: GainNode;
   cut: BiquadFilterNode;
@@ -292,6 +295,8 @@ export function createSynth(): Synth {
     const gone = hum;
     hum = null;
     gone.amp.gain.setTargetAtTime(0, currentTime, 0.05);
+    gone.air.gain.setTargetAtTime(0, currentTime, 0.05);
+    gone.wind.stop(currentTime + 0.5);
     gone.source.stop(currentTime + 0.5);
   }
 
@@ -325,7 +330,7 @@ export function createSynth(): Synth {
 
     stop,
 
-    engine: (speed, gas) => {
+    engine: (speed, gas, flying, boosted) => {
       if (engine === null || engine.motor === null || engine.ctx.state !== 'running') return;
       const { ctx, master, motor } = engine;
       if (hum === null) {
@@ -339,14 +344,26 @@ export function createSynth(): Synth {
         source.loop = true;
         source.connect(cut).connect(amp).connect(master);
         source.start();
-        hum = { source, amp, cut };
+        const wind = ctx.createBufferSource();
+        wind.buffer = engine.noise;
+        wind.loop = true;
+        const jet = ctx.createBiquadFilter();
+        jet.type = 'bandpass';
+        jet.Q.value = 3;
+        const air = ctx.createGain();
+        air.gain.value = 0;
+        wind.connect(jet).connect(air).connect(master);
+        wind.start();
+        hum = { source, amp, cut, wind, jet, air };
       }
       // A short time constant: each frame moves the target and the glide hides the steps.
       const now = ctx.currentTime;
       const voice = engineVoice(speed, gas);
-      hum.source.playbackRate.setTargetAtTime(voice.rate, now, 0.06);
+      hum.air.gain.setTargetAtTime(flying ? 0.12 : boosted ? 0.08 : 0.012 * speed ** 3, now, 0.09);
+      hum.jet.frequency.setTargetAtTime((flying ? 750 : 300) + 1000 * speed, now, 0.15);
+      hum.source.playbackRate.setTargetAtTime(flying ? 1.2 + speed * 0.55 : voice.rate, now, 0.06);
       hum.cut.frequency.setTargetAtTime(voice.cutoff, now, 0.06);
-      hum.amp.gain.setTargetAtTime(LEVEL.engine * voice.gain, now, 0.06);
+      hum.amp.gain.setTargetAtTime(LEVEL.engine * voice.gain * (flying ? 0.32 : 1), now, 0.06);
     },
 
     engineOff,

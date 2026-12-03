@@ -96,13 +96,14 @@ export interface RaceConfig {
   grip: GripConfig;
   /** The race's own pace: the one place that says 30 Hz. The room's tick length follows it. */
   ticksPerSecond: number;
-  /** Top speed on the road: 1.6 tiles/s, which makes a 21 s lap of the Ring. */
+  /** Top speed on the road: 1.6 tiles/s. */
   topSpeed: number;
+  arcade?: boolean;
   /** Top speed on grass, 0.6 tiles/s: cutting a corner costs more than it saves. */
   grassSpeed: number;
   /** Reverse limit, 0.4 tiles/s. */
   reverseSpeed: number;
-  /** Speed gained a tick with the gas down: top speed in about 73 ticks, 2.4 s. */
+  /** Speed gained a tick with the gas down: tapers at half speed. */
   accel: number;
   /** Speed lost a tick braking, while moving forward. */
   brake: number;
@@ -254,3 +255,7 @@ export const GRIP_BOT: BotConfig = {
 
 /** The tyre model, raced by its own bots. */
 export const GRIP_RACE: RaceConfig = { ...RACE, handling: 'grip', bot: GRIP_BOT };
+
+// Arcade races use a taller final gear. Keep the baseline presets for handling benchmarks.
+export const ARCADE: RaceConfig = { ...RACE, arcade: true, topSpeed: 246 };
+export const ARCADE_GRIP: RaceConfig = { ...GRIP_RACE, arcade: true, topSpeed: ARCADE.topSpeed };
