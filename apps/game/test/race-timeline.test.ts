@@ -75,6 +75,27 @@ describe('the race timeline', () => {
     expect(sample?.alpha).toBeCloseTo(0.5);
   });
 
+  // A whole race on production on 2026-12-03 had a delta more than 93 ms after the one before it
+  // every 8 s or so (worst 163 ms); with only 60 ms of allowance each froze the cars and then
+  // jumped them. At the race's own 30 ticks a second, one arriving 130 ms after its predecessor
+  // must not stop the picture.
+  it('keeps the cars moving when a delta comes 130 ms after the one before it', () => {
+    const tick = 1000 / 30;
+    const timeline = createRaceTimeline(tick);
+    const origin = 10_000;
+    for (let t = 1; t <= 10; t += 1) {
+      timeline.arrive(modelAt(t, [[0, t * 100, 0]]), origin + t * tick, true);
+    }
+    // Tick 11 is late: it lands 130 ms after tick 10, so just before it the newest is still 10.
+    const before = origin + 10 * tick + 125;
+    // The render clock never runs backwards, so the earlier moment is sampled first.
+    const earlier = timeline.sample(before - 10)?.cars[0]?.x as number;
+    const x = timeline.sample(before)?.cars[0]?.x as number;
+
+    expect(x).toBeLessThan(1000);
+    expect(x).toBeGreaterThan(earlier);
+  });
+
   it('turns the heading the short way round, from 4095 to 1', () => {
     const timeline = createRaceTimeline(TICK_MS);
     timeline.arrive(modelAt(1, [[0, 0, TURN - 1]]), origin + TICK_MS, true);

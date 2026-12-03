@@ -1,5 +1,11 @@
-/** What the network adds to a message on top of its fastest trip: the measured p99 is 57 ms. */
-const JITTER_MS = 60;
+/**
+ * What the network adds to a message on top of its fastest trip. 60 ms came from a p99 of 57 ms;
+ * a whole race on production on 2026-12-03 still had a delta over 93 ms late every 8 s or so
+ * (worst 163 ms), each one a freeze and a jump, and phones on Wi-Fi get them in bursts. 100 ms
+ * hides nearly all of them for 40 ms more delay; a buffer that follows the measured spread is the
+ * real cure.
+ */
+const JITTER_MS = 100;
 
 /**
  * How far in the past the scene draws the world. A bike is drawn riding from its head of tick t to
