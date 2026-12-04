@@ -2,11 +2,12 @@ import {
   BONUS,
   buildTrack,
   FLYING,
-  lanes,
+  layoutTick,
   PAD_HALF_LENGTH,
   PAD_HALF_WIDTH,
   PAD_KINDS,
   type PadKind,
+  padLayout,
   point,
   RESETTING,
   SLIP,
@@ -31,7 +32,9 @@ import {
   SRGBColorSpace,
   Vector2,
 } from 'three';
+import { useRace } from '../race/store';
 import type { Sample } from '../race/timeline';
+import { useClient } from '../store';
 import { carYaw } from './race-cars';
 import { CAR, ROAD_Y } from './race-look';
 
@@ -174,16 +177,27 @@ export function createLandingGear() {
 }
 
 export function FlightPads({ id }: { id: TrackId }) {
+  const seed = useClient((s) => s.snapshot?.round?.goAt ?? 0);
+  const tick = useRace((s) => layoutTick(id, s.model?.tick ?? 0));
+  const layout = useMemo(() => padLayout(id, seed, tick), [id, seed, tick]);
   return (
     <>
       {PAD_KINDS.map((kind) => (
-        <PadSet key={kind} id={id} kind={kind} />
+        <PadSet key={kind} id={id} kind={kind} layout={layout[kind]} />
       ))}
     </>
   );
 }
 const padTracks = new Map<TrackId, ReturnType<typeof buildTrack>>();
-function PadSet({ id, kind }: { id: TrackId; kind: PadKind }) {
+function PadSet({
+  id,
+  kind,
+  layout,
+}: {
+  id: TrackId;
+  kind: PadKind;
+  layout: Record<number, number>;
+}) {
   const pads = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -219,7 +233,7 @@ function PadSet({ id, kind }: { id: TrackId; kind: PadKind }) {
     map.anisotropy = 4;
     const track = padTracks.get(id) ?? buildTrack(data);
     padTracks.set(id, track);
-    const entries = Object.entries(lanes(kind, id));
+
     const geometry = new PlaneGeometry(
       (2 * PAD_HALF_WIDTH) / TILE,
       (2 * PAD_HALF_LENGTH) / TILE,
@@ -227,9 +241,16 @@ function PadSet({ id, kind }: { id: TrackId; kind: PadKind }) {
     const mesh = new InstancedMesh(
       geometry,
       new MeshBasicMaterial({ map, side: DoubleSide }),
-      entries.length,
+      track.pieces.length,
     );
     mesh.frustumCulled = false;
+    mesh.count = 0;
+    return mesh;
+  }, [id, kind]);
+  useEffect(() => {
+    const track = padTracks.get(id);
+    if (!pads || !track) return;
+    const entries = Object.entries(layout);
     const pose = new Object3D();
     entries.forEach(([piece, lateral], i) => {
       const index = Number(piece);
@@ -237,10 +258,11 @@ function PadSet({ id, kind }: { id: TrackId; kind: PadKind }) {
       pose.position.set(at.x / TILE, ROAD_Y + 0.002, at.y / TILE);
       pose.rotation.y = carYaw(at.heading) + Math.PI;
       pose.updateMatrix();
-      mesh.setMatrixAt(i, pose.matrix);
+      pads.setMatrixAt(i, pose.matrix);
     });
-    return mesh;
-  }, [id, kind]);
+    pads.count = entries.length;
+    pads.instanceMatrix.needsUpdate = true;
+  }, [id, pads, layout]);
   useEffect(
     () => () => {
       pads?.geometry.dispose();

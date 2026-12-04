@@ -10,10 +10,10 @@ import { type Note, notesIn } from './score';
 
 /** The timer looks this often, and hands WebAudio the notes of the next `AHEAD` seconds. */
 const EVERY_MS = 25;
-const AHEAD = 0.1;
+const AHEAD = 0.32;
 /**
- * Browsers run a hidden tab's timers about once a second, so a tenth of a second of lookahead
- * would play a tenth of the music. While hidden, the notes of the next second and a half are handed
+ * Browsers run a hidden tab's timers about once a second, so the foreground scheduling window
+ * would miss most of the music. While hidden, the notes of the next second and a half are handed
  * over each time, which covers the gap with some to spare. `cursor` keeps a note from being
  * scheduled twice when the tab comes back and the window shrinks again.
  */
@@ -326,6 +326,7 @@ export function createSynth(): Synth {
         anchor: null,
         cursor: Number.NEGATIVE_INFINITY,
       };
+      tick();
     },
 
     stop,

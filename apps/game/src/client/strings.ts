@@ -73,12 +73,13 @@ export const strings = {
       title: 'How to play',
       goal: 'Three laps round the track. First across the line wins; the rest finish when the clock runs out.',
       rows: [
-        ['W / S  or  \u2191 / \u2193', 'Gas and brake. Hold the brake at a standstill to reverse.'],
+        ['Reverse', 'Keep holding the brake after stopping.'],
+        ['Grid', 'Starting spots are drawn each race. Back rows get a short launch boost.'],
         [
-          'A / D  or  \u2190 / \u2192',
-          'Steer. On a phone, drag the stick up for gas, down to brake and sideways to steer.',
+          'Pickups',
+          'Green boosts speed. Blue flies over cars. Avoid orange oil. Red flips a rival ahead.',
         ],
-        ['Grass', 'Slows you down. Walls and other cars do too.'],
+        ['Corners', 'Brake before the bend and accelerate on exit.'],
       ] as const,
     },
   },

@@ -61,10 +61,12 @@ export {
   FLIGHT_PADS,
   FLYING,
   lanes,
+  layoutTick,
   PAD_HALF_LENGTH,
   PAD_HALF_WIDTH,
   PAD_KINDS,
   type PadKind,
+  padLayout,
   RESETTING,
   SLIP,
 } from './modes/race/flight';

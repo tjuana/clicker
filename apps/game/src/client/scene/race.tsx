@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarInfo } from '../race/model';
 import { useRace } from '../race/store';
 import { useClient } from '../store';
+import { useDriverLabels } from './driver-labels';
 import { createLandingGear } from './flight';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
@@ -70,6 +71,7 @@ export function Racers() {
     you: null as string | null,
     slot: -1,
   });
+  const drawLabels = useDriverLabels();
   const engaged = useRef(false);
 
   useFrame((state, delta) => {
@@ -117,6 +119,7 @@ export function Racers() {
       camera.updateProjectionMatrix();
     }
     camera.lookAt(look);
+    drawLabels(sample, camera, state.size.width, state.size.height, gear.lift);
   });
 
   return (

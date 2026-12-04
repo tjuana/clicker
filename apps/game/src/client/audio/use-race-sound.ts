@@ -41,6 +41,8 @@ export function useRaceSound(gas: () => boolean): void {
 
   useEffect(() => {
     let frame = 0;
+    let pitch = 0;
+    let previous = performance.now();
     const loop = (): void => {
       frame = requestAnimationFrame(loop);
       const running = useClient.getState().snapshot?.phase === 'running';
@@ -52,14 +54,22 @@ export function useRaceSound(gas: () => boolean): void {
         car === undefined || (car.flags & FINISHED) !== 0
           ? -1
           : Math.min(1, Math.abs(car.speed) / ARCADE.topSpeed);
-      if (ratio < 0) synth.engineOff();
-      else
-        synth.engine(
-          ratio,
-          gasRef.current(),
-          Boolean((car?.flags ?? 0) & FLYING),
-          Boolean((car?.flags ?? 0) & BOOST),
-        );
+      const now = performance.now();
+      const dt = Math.min(100, now - previous);
+      previous = now;
+      if (ratio < 0) {
+        pitch = 0;
+        synth.engineOff();
+        return;
+      }
+      // Smooth uneven network ticks before selecting a gear, including on high-refresh displays.
+      pitch += (ratio - pitch) * (1 - Math.exp(-dt / 70));
+      synth.engine(
+        pitch,
+        gasRef.current(),
+        Boolean((car?.flags ?? 0) & FLYING),
+        Boolean((car?.flags ?? 0) & BOOST),
+      );
     };
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {

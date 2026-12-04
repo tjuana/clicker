@@ -3,7 +3,7 @@ import { carFlags } from '../src/modes/race';
 import { alongAfter, BRAKE, type Car, GAS, LEFT } from '../src/modes/race/car';
 import { ARCADE, ARCADE_GRIP, RACE } from '../src/modes/race/config';
 import { cos, ONE, sin } from '../src/modes/race/fixed';
-import { FLYING } from '../src/modes/race/flight';
+import { BONUS, FLYING, layoutTick, padLayout, pickup } from '../src/modes/race/flight';
 import { over, raceResults, standings, startRace, stepRace } from '../src/modes/race/race';
 import { emptyRace, newCar, type RaceState } from '../src/modes/race/state';
 import { buildTrack, point, project, type TrackData } from '../src/modes/race/track';
@@ -499,12 +499,15 @@ describe('arcade race', () => {
       it(`${id} ${config.handling} completes a full grid with pickups`, () => {
         const road = buildTrack(TRACKS[id] as TrackData);
         let state = startRace(
-          emptyRace(
-            id,
-            1,
-            Array.from({ length: 20 }, (_, slot) => newCar(slot, `b${slot}`, true)),
-            config.handling,
-          ),
+          {
+            ...emptyRace(
+              id,
+              1,
+              Array.from({ length: 20 }, (_, slot) => newCar(slot, `b${slot}`, true)),
+              config.handling,
+            ),
+            padSeed: 148713,
+          },
           road,
           config,
         );
@@ -512,4 +515,51 @@ describe('arcade race', () => {
         expect(state.cars.filter((car) => car.finish !== null)).toHaveLength(20);
       });
     }
+});
+
+describe('multiplayer race feedback', () => {
+  it('draws grid spots independently of colours and gives back rows a short launch', () => {
+    const initial = { ...field(10), padSeed: 1000 };
+    const a = startRace(initial, track, ARCADE);
+    const b = startRace({ ...initial, padSeed: 7777 }, track, ARCADE);
+    expect(a.cars.map((c) => c.slot)).toEqual(b.cars.map((c) => c.slot));
+    expect(a.cars.map((c) => c.x)).not.toEqual(b.cars.map((c) => c.x));
+    expect(a.cars.filter((c) => !c.boostTicks)).toHaveLength(track.gridColumns);
+    expect(a.cars.every((c) => (c.boostTicks ?? 0) <= BONUS.launchCap)).toBe(true);
+  });
+  it('matches the visible and active pads at spawn, during gaps and on resync', () => {
+    for (const id of ['temple', 'ring']) {
+      const seed = 9384;
+      let gaps = 0;
+      for (let tick = 0; tick < 2 * BONUS.period; tick++) {
+        const layout = padLayout(id, seed, layoutTick(id, tick));
+        expect(layout).toEqual(padLayout(id, seed, tick));
+        if (!pickup(id, id === 'ring' ? 1 : 0, seed, tick)) gaps++;
+      }
+      expect(gaps).toBe(2 * BONUS.hidden);
+    }
+  });
+  it('passes through a ground car in flight without a collision or loss of speed', () => {
+    const s = placed(1, 1000, { flightTicks: 20, speed: 180, keys: GAS });
+    s.cars.push({ ...(s.cars[0] as Car), slot: 1, flightTicks: 0, speed: 0, keys: 0 });
+    const result = stepRace(s, track, ARCADE);
+    expect(result.changes.bumped).toEqual([]);
+    expect(result.state.cars[0]?.speed).toBeGreaterThan(180);
+  });
+  it('braking gives a tighter turn than holding the throttle', () => {
+    for (const config of [ARCADE, ARCADE_GRIP]) {
+      function turn(keys: number) {
+        let s = placed(1, 500, {
+          speed: config.topSpeed,
+          vy: config.topSpeed * config.grip.scale,
+          keys: keys | LEFT,
+        });
+        const start = s.cars[0] as Car;
+        for (let i = 0; i < 10; i++) s = stepRace(s, track, config).state;
+        const car = s.cars[0] as Car;
+        return Math.abs(start.heading - car.heading) / Math.hypot(car.x - start.x, car.y - start.y);
+      }
+      expect(turn(BRAKE)).toBeGreaterThan(turn(GAS));
+    }
+  });
 });

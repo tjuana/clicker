@@ -34,6 +34,8 @@ export interface RaceResultRow {
 }
 
 export interface RaceState {
+  /** Public start time shared with clients, used for the pickup schedule. */
+  padSeed?: number;
   track: string;
   cars: Car[];
   /** Public id to the car's place in `cars`. */

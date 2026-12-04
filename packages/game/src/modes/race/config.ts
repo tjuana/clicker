@@ -257,5 +257,17 @@ export const GRIP_BOT: BotConfig = {
 export const GRIP_RACE: RaceConfig = { ...RACE, handling: 'grip', bot: GRIP_BOT };
 
 // Arcade races use a taller final gear. Keep the baseline presets for handling benchmarks.
-export const ARCADE: RaceConfig = { ...RACE, arcade: true, topSpeed: 246 };
-export const ARCADE_GRIP: RaceConfig = { ...GRIP_RACE, arcade: true, topSpeed: ARCADE.topSpeed };
+export const ARCADE: RaceConfig = {
+  ...RACE,
+  arcade: true,
+  topSpeed: 246,
+  understeer: 56,
+  brake: 9,
+  drag: 2,
+};
+export const ARCADE_GRIP: RaceConfig = {
+  ...ARCADE,
+  handling: 'grip',
+  bot: GRIP_BOT,
+  grip: { ...RACE.grip, gripRoad: 6, lockShrink: 62, scrub: 26 },
+};

@@ -118,6 +118,14 @@ export function applyDelta(
     car.lap = delta.cars[i + 5] as number;
     car.flags = delta.cars[i + 6] as number;
   }
+  for (const event of delta.events) {
+    if (event.type !== 'lap') continue;
+    const info = model.info.get(event.slot);
+    if (info) {
+      info.best = event.best;
+      info.lapStart = delta.t;
+    }
+  }
   // A car the delta no longer lists has left the field. Rare, so the scan may be slow.
   if (cars.size > order.length) {
     for (const slot of [...cars.keys()]) if (!order.includes(slot)) cars.delete(slot);

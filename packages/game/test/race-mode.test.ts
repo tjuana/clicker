@@ -3,7 +3,7 @@ import { DEFAULT_ROOM_SETTINGS } from '../src/modes/cycles/config';
 import { random } from '../src/modes/cycles/random';
 import { carsInOrder, onField, raceMode } from '../src/modes/race';
 import { RACE } from '../src/modes/race/config';
-import { over, raceResults, standings } from '../src/modes/race/race';
+import { gridSpot, over, raceResults, standings } from '../src/modes/race/race';
 import type { RaceState } from '../src/modes/race/state';
 import { buildTrack, type TrackData } from '../src/modes/race/track';
 import { TRACKS } from '../src/modes/race/tracks';
@@ -158,9 +158,9 @@ describe('the race mode', () => {
       const late = joined.cars[joined.index['3'] as number];
       expect(late?.out).toBe(false);
       expect(standings(joined, track)).toContain(late?.slot);
-      // Where the grid would have put it had it been there when the round started.
-      const together = build(['1', '2', '3'], new Set(['1', '3']));
-      const expected = together.cars[together.index['3'] as number];
+      // The original shuffled grid stays put. Late players occupy the next empty place.
+      const expected = gridSpot(track, RACE, grid.cars.length);
+      expect(joined.cars.slice(0, grid.cars.length)).toEqual(grid.cars);
       expect(late).toMatchObject({ x: expected?.x, y: expected?.y, heading: expected?.heading });
       let state = raceMode.applyInput(joined, '3', { type: 'keys', mask: 1 }, 0, config, settings);
       const step = raceMode.step as NonNullable<typeof raceMode.step>;

@@ -29,6 +29,9 @@ async function hostAndGuestInRace(options: BrowserContextOptions): Promise<[Page
   await guest.goto(host.url());
   await enterName(guest, 'Boris');
   await expect(guest.getByTestId('mode-summary')).toBeVisible();
+  await expect(guest.getByTestId('race-controls')).toBeVisible();
+  await expect(host.getByTestId('online-count')).toHaveText('2 online');
+  await expect(guest.getByTestId('online-count')).toHaveText('2 online');
   return [host, guest];
 }
 
@@ -58,6 +61,9 @@ test('only the host has stop and restart; each needs a second tap, and the lobby
   await host.getByTestId('round-stop').click();
   await expect(host.getByTestId('start')).toBeVisible();
   await expect(guest.getByTestId('mode-summary')).toBeVisible();
+  await expect(guest.getByTestId('race-controls')).toBeVisible();
+  await expect(host.getByTestId('online-count')).toHaveText('2 online');
+  await expect(guest.getByTestId('online-count')).toHaveText('2 online');
   await expect(guest.getByText('The host stopped the round.')).toBeVisible();
   await expect(guest.getByTestId('round-controls')).toHaveCount(0);
 

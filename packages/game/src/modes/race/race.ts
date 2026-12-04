@@ -5,7 +5,7 @@ import { bump } from './bump';
 import { type Car, onField } from './car';
 import type { RaceConfig } from './config';
 import { drive } from './drive';
-import { BONUS, lanes, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS } from './flight';
+import { BONUS, lanes, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
@@ -49,7 +49,7 @@ export function standings(state: RaceState, track: Track): number[] {
 }
 
 /**
- * The place-th spot on the grid: two abreast behind the start line, back along the centreline,
+ * The place-th spot on the grid: in rows behind the start line, back along the centreline,
  * facing the way round.
  */
 export function gridSpot(
@@ -77,7 +77,7 @@ export function gridSpot(
 }
 
 /**
- * Cars two abreast behind the start line, in slot order (`gridSpot`). A new race: the clock,
+ * Cars in rows behind the start line, in slot order (`gridSpot`). A new race: the clock,
  * the finish and the results are cleared. Bots draw their pace from the seed here, so a replay
  * from this state is the same race.
  */
@@ -85,9 +85,21 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
   const rank = state.cars
     .map((_, i) => i)
     .sort((a, b) => (state.cars[a] as Car).slot - (state.cars[b] as Car).slot);
+  const places = rank.map((_, i) => i);
   let seed = state.seed;
+  if (config.arcade && state.padSeed !== undefined) {
+    let draw = state.padSeed;
+    for (let i = places.length - 1; i > 0; i--) {
+      const next = randomBelow(draw, i + 1);
+      draw = next.seed;
+      const other = places[next.value] as number;
+      places[next.value] = places[i] as number;
+      places[i] = other;
+    }
+  }
   const cars = state.cars.map((car) => ({ ...car }));
-  rank.forEach((index, place) => {
+  rank.forEach((index, order) => {
+    const place = places[order] as number;
     const car = cars[index] as Car;
     const spot = gridSpot(track, config, place);
     let pace = 100;
@@ -103,7 +115,13 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
     Object.assign(car, {
       ...spot,
       speed: 0,
-      boostTicks: 0,
+      boostTicks:
+        config.arcade && state.padSeed !== undefined
+          ? Math.min(
+              BONUS.launchCap,
+              Math.floor(place / track.gridColumns) * BONUS.launchTicksPerRow,
+            )
+          : 0,
       oilTicks: 0,
       resetTicks: 0,
       flightTicks: 0,
@@ -206,13 +224,16 @@ export function stepRace(
     }
     const boosted = !!car.boostTicks;
     if (boosted) car.boostTicks = (car.boostTicks ?? 1) - 1;
-    const tuning = boosted
-      ? {
-          ...config,
-          topSpeed: Math.round(config.topSpeed * BONUS.boostFactor),
-          accel: config.accel * 3,
-        }
-      : config;
+    const tuning =
+      boosted || car.flightTicks
+        ? {
+            ...config,
+            topSpeed: Math.round(
+              config.topSpeed * (boosted ? BONUS.boostFactor : BONUS.flightFactor),
+            ),
+            accel: config.accel * (boosted ? 3 : 2),
+          }
+        : config;
     crossings[i] = drive(car, track, tuning);
     car.keys = keys;
   }
@@ -235,15 +256,33 @@ export function stepRace(
       car.finish === null &&
       !car.resetTicks
     ) {
+      const dynamic = state.padSeed !== undefined && config.arcade;
+      const drop = dynamic ? pickup(track.id, moved.piece, state.padSeed ?? 0, tick) : null;
       for (const kind of PAD_KINDS) {
         if (!config.arcade && kind !== 'flight') continue;
-        const lane = lanes(kind, track.id)[moved.piece];
+        const lane = dynamic
+          ? drop?.kind === kind
+            ? drop.lateral
+            : undefined
+          : lanes(kind, track.id)[moved.piece];
         if (lane === undefined || Math.abs(moved.lateral - lane) > PAD_HALF_WIDTH) continue;
         inside = true;
         if (car.onPad || car.flightTicks) break;
         const hz = config.ticksPerSecond;
         if (kind === 'flight') car.flightTicks = 3 * hz;
-        if (kind === 'boost') car.boostTicks = Math.round(BONUS.boostSeconds * hz);
+        if (kind === 'boost') {
+          car.boostTicks = Math.round(BONUS.boostSeconds * hz);
+          if (car.speed > 0) {
+            const v = Math.min(
+              Math.round(config.topSpeed * BONUS.boostFactor),
+              car.speed + Math.round(config.topSpeed * 0.25),
+            );
+            const ratio = v / car.speed;
+            car.speed = v;
+            car.vx = Math.round(car.vx * ratio);
+            car.vy = Math.round(car.vy * ratio);
+          }
+        }
         if (kind === 'oil') {
           car.boostTicks = 0;
           car.oilTicks = Math.round(BONUS.oilSeconds * hz);

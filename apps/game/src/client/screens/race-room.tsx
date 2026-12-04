@@ -23,11 +23,19 @@ export function RaceResults({
   if (snapshot === null || snapshot.mode !== 'race') return null;
 
   const results = snapshot.data.results ?? [];
+  const fastest = Math.min(...results.map((row) => row.best ?? Infinity));
+  const winners = results.filter((row) => row.best === fastest);
   const { tickMs } = snapshot.data;
 
   return (
     <Screen>
       <h1 style={{ fontSize: 28, margin: 0 }}>{strings.finished}</h1>
+      {winners.length > 0 && (
+        <strong data-testid="fastest-lap" style={{ color: theme.goldBright }}>
+          ★ Fastest lap · {formatTicks(fastest, tickMs)} ·{' '}
+          {winners.map((row) => row.name).join(', ')}
+        </strong>
+      )}
       <table data-testid="results" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr>

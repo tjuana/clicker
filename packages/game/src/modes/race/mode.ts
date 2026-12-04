@@ -3,7 +3,7 @@ import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import { ARCADE, ARCADE_GRIP, type RaceConfig } from './config';
-import { BOOST, FLYING, RESETTING, SLIP } from './flight';
+import { BONUS, BOOST, FLYING, RESETTING, SLIP } from './flight';
 
 export { HANDLINGS, type Handling } from './config';
 
@@ -82,11 +82,15 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     const slot = state.cars.reduce((top, car) => Math.max(top, car.slot + 1), 0);
     // In the countdown the cars stand still on the grid: the newcomer takes the next spot, where
     // `startRace` would have put it, and races. Slots were numbered from zero at the start, so
-    // the slot is the place.
+    // the next slot is the first spot beyond the shuffled grid.
     if (state.onGrid && state.tick === 0) {
       const car = {
         ...newCar(slot, publicId, bot),
         ...gridSpot(trackOf(state), configOf(state), slot),
+        boostTicks: Math.min(
+          BONUS.launchCap,
+          Math.floor(slot / trackOf(state).gridColumns) * BONUS.launchTicksPerRow,
+        ),
       };
       return withCars(state, [...state.cars, car]);
     }
@@ -104,15 +108,15 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     return withCars(state, cars);
   },
   // Slots are given here, in the room's order of the public ids, and not when a player joins: the
-  // grid, the bots' pace and every tie-break follow the slot, and none of them may depend on
+  // grid shuffle, the bots' pace and every tie-break follow the slot, and none of them may depend on
   // who happened to connect first.
   // The track and the handling are the room's settings, read here and nowhere else: a lobby may change it any time
   // before the round, and the cars are put on the grid of the track the round is raced on.
-  startRound: (state, _goAt, _config, settings) => {
+  startRound: (state, goAt, _config, settings) => {
     const cars = [...state.cars]
       .sort((a, b) => comparePublicIds(a.publicId, b.publicId))
       .map((car, slot) => ({ ...car, slot }));
-    const chosen = { ...state, track: settings.track, handling: settings.handling };
+    const chosen = { ...state, padSeed: goAt, track: settings.track, handling: settings.handling };
     return startRace(withCars(chosen, cars), trackOf(chosen), configOf(chosen));
   },
   applyInput: (state, publicId, input) => {

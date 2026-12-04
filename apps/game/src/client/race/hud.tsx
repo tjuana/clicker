@@ -1,12 +1,12 @@
 import { ARCADE, BOOST, FINISHED, FLYING, RESETTING, SLIP } from '@clicker/game';
-import { useEffect, useRef, useState } from 'react';
+
 import { useMuted } from '../audio/mute';
 import { raceColour } from '../slots';
 import { useClient } from '../store';
 import { strings } from '../strings';
-import { bestAfterEvents, formatTicks, lapShown, placeOf, slotOfId } from './format';
+import { formatTicks, lapShown, placeOf, slotOfId } from './format';
 import { LEADERS } from './hud-config';
-import { onRaceEvents, useRace } from './store';
+import { useRace } from './store';
 
 /**
  * The player's slot, or -1. A number, so a component that reads it re-renders when the slot
@@ -59,36 +59,52 @@ function RaceTime() {
   );
 }
 
-/**
- * The best lap. A `full` carries it, but a full comes only on a join or a resync, so each lap
- * event of the player's own car refreshes it with the time the rules put on it.
- */
 function BestLap() {
   const slot = useOwnSlot();
-  const fromFull = useRace((state) => state.model?.info.get(slot)?.best ?? null);
-  const tickMs = useRace((state) => state.model?.tickMs ?? 0);
-  const [shown, setShown] = useState<number | null>(null);
-  const best = useRef<number | null>(null);
-
-  useEffect(() => {
-    best.current = fromFull;
-    setShown(fromFull);
-  }, [fromFull]);
-
-  useEffect(
-    () =>
-      onRaceEvents((events) => {
-        best.current = bestAfterEvents(best.current, events, slot);
-        setShown(best.current);
-      }),
-    [slot],
+  const text = useRace(({ model }) =>
+    model ? formatTicks(model.info.get(slot)?.best ?? null, model.tickMs) : '',
   );
-
-  const text = formatTicks(shown, tickMs);
   return (
     <span data-testid="hud-best">
-      <small>{strings.ringRace.bestLap}</small> <strong>{text || strings.ringRace.noLap}</strong>
+      <small>{strings.ringRace.bestLap}</small>
+      <strong>{text || strings.ringRace.noLap}</strong>
     </span>
+  );
+}
+
+export function RaceDetails() {
+  const slot = useOwnSlot();
+  const players = useClient((s) => s.snapshot?.players);
+  const online = players?.filter((p) => p.connected && !p.bot).length ?? 0;
+  const lap = useRace(({ model }) => {
+    const start = model?.info.get(slot)?.lapStart ?? -1;
+    const car = model?.cars.get(slot);
+    return model && car && car.lap > 0 && !(car.flags & FINISHED) && start >= 0
+      ? formatTicks(model.tick - start, model.tickMs)
+      : '';
+  });
+  const record = useRace(({ model }) => {
+    if (!model) return '';
+    let best = Infinity;
+    let name = '';
+    for (const info of model.info.values()) {
+      if (info.best === null || info.best >= best) continue;
+      best = info.best;
+      name = players?.find((p) => p.id === info.id)?.name ?? '—';
+    }
+    return best === Infinity ? '' : `${formatTicks(best, model.tickMs)} · ${name}`;
+  });
+  return (
+    <aside className="race-details" data-testid="race-details">
+      <div>
+        {online} online　Lap {lap || '—'}
+      </div>
+      {record && (
+        <div className="race-record" data-testid="race-record">
+          ★ {record}
+        </div>
+      )}
+    </aside>
   );
 }
 

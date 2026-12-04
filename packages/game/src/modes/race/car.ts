@@ -114,6 +114,15 @@ export function driveClassic(car: Car, track: Track, config: RaceConfig): number
   if (!road && car.speed > config.grassSpeed) {
     car.speed = Math.max(config.grassSpeed, car.speed - config.grassDrag);
   }
+  if (
+    config.arcade &&
+    car.speed > config.turnSpeed &&
+    car.keys & (LEFT | RIGHT) &&
+    !(car.keys & LEFT && car.keys & RIGHT)
+  ) {
+    // At full throttle a sustained turn still scrubs speed.
+    car.speed -= Math.ceil(4 * (car.speed / config.topSpeed) ** 2);
+  }
   steer(car, config);
   car.x += Math.trunc((car.speed * cos(car.heading)) / ONE);
   car.y += Math.trunc((car.speed * sin(car.heading)) / ONE);
