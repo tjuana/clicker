@@ -7,6 +7,8 @@ The design is the source of truth: [spec](docs/superpowers/specs/2026-09-11-clic
 Work in progress lives in [docs/superpowers/plans/](docs/superpowers/plans/). What the project is:
 [README.md](README.md).
 
+Start with the [documentation map](docs/README.md) for mode-specific designs, plans and prior audits.
+
 ## Architecture
 
 Four layers. Dependencies point downwards only — no layer knows anything about the ones above it.
