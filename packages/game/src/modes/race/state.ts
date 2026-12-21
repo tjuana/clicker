@@ -16,6 +16,33 @@ export interface RaceChanges {
   finished: number[];
   /** Slots of cars that began touching another car this tick: one event per contact, not per tick of it. */
   bumped: number[];
+  /** Crackers that went off this tick: who took it, where, and the cars it shoved. */
+  bursts: { kind: 'cracker'; slot: number; x: number; y: number; victims: number[] }[];
+  /** Rockets launched this tick. */
+  shots: {
+    kind: 'rocket';
+    from: number;
+    to: number;
+    x: number;
+    y: number;
+    at: number;
+    due: number;
+  }[];
+  /** Rockets that arrived this tick, hit or not; x, y is where the shot ended. */
+  arrivals: { kind: 'rocket'; to: number; at: number; hit: boolean; x: number; y: number }[];
+}
+
+/** A rocket in flight: x, y the launch centre, tx, ty the target's last known centre; from and to are slots. */
+export interface Shot {
+  kind: 'rocket';
+  from: number;
+  to: number;
+  at: number;
+  due: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
 }
 
 export interface RaceResultRow {
@@ -47,6 +74,8 @@ export interface RaceState {
   seed: number;
   firstFinish: number | null;
   results: RaceResultRow[] | null;
+  /** Rockets in flight. */
+  shots?: Shot[];
   /** Which car physics this race is run by; the mode picks the numbers from it. */
   handling: Handling;
 }

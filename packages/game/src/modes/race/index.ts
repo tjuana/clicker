@@ -11,7 +11,7 @@ export {
   raceMode,
   TOUCHING,
 } from './mode';
-export type { RaceChanges, RaceResultRow, RaceState } from './state';
+export type { RaceChanges, RaceResultRow, RaceState, Shot } from './state';
 export type { Piece, Track, TrackData } from './track';
 export { buildTrack, point } from './track';
 export { TRACK_IDS, TRACKS, type TrackId } from './tracks';

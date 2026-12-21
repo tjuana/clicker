@@ -13,6 +13,14 @@ export interface Car {
   boostTicks?: number;
   oilTicks?: number;
   resetTicks?: number;
+  /** Moves left in the air after a ramp. */
+  jumpTicks?: number;
+  /** The last tick of immunity after a loss of control (spec, "Immunity"). */
+  immuneUntil?: number;
+  /** A cracker's shove: the whole vector, and how many of its moves are done. */
+  shoveX?: number;
+  shoveY?: number;
+  shoveStep?: number;
   slot: number;
   /** The id other players see; the secret one never reaches the rules. */
   publicId: string;

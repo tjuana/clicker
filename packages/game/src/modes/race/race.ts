@@ -125,6 +125,11 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
       oilTicks: 0,
       resetTicks: 0,
       flightTicks: 0,
+      jumpTicks: 0,
+      immuneUntil: 0,
+      shoveX: 0,
+      shoveY: 0,
+      shoveStep: 0,
       onPad: false,
       vx: 0,
       vy: 0,
@@ -141,7 +146,16 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
       out: false,
     });
   });
-  return { ...state, cars, seed, tick: 0, firstFinish: null, results: null, onGrid: true };
+  return {
+    ...state,
+    cars,
+    seed,
+    tick: 0,
+    firstFinish: null,
+    results: null,
+    onGrid: true,
+    shots: [],
+  };
 }
 
 export function over(state: RaceState, config: RaceConfig): boolean {
@@ -189,7 +203,11 @@ export function stepRace(
 ): { state: RaceState; changes: RaceChanges } {
   // A race that is over stays as it ended: a late tick must not add a finish, or move the
   // results the players have already been shown.
-  if (over(state, config)) return { state, changes: { laps: [], finished: [], bumped: [] } };
+  if (over(state, config))
+    return {
+      state,
+      changes: { laps: [], finished: [], bumped: [], bursts: [], shots: [], arrivals: [] },
+    };
   const tick = state.tick + 1;
   const cars = state.cars.map((car) => ({ ...car }));
   // A car that joined mid-race is not on the field: it is neither driven, nor bumped, nor
@@ -325,7 +343,14 @@ export function stepRace(
     }
   }
 
-  const changes: RaceChanges = { laps: [], finished: [], bumped: [] };
+  const changes: RaceChanges = {
+    laps: [],
+    finished: [],
+    bumped: [],
+    bursts: [],
+    shots: [],
+    arrivals: [],
+  };
   let firstFinish = state.firstFinish;
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
