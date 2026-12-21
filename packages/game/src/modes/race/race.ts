@@ -206,6 +206,18 @@ export function stepRace(
       car.keys = decide(i, live, bins, track, config);
     }
   }
+  // Two tunings for the whole tick, not one copy of the config per boosted or flying car per tick:
+  // a full grid on a pad is up to twenty copies, ten times a second, for objects that never differ.
+  const boostedConfig = {
+    ...config,
+    topSpeed: Math.round(config.topSpeed * BONUS.boostFactor),
+    accel: config.accel * 3,
+  };
+  const flyingConfig = {
+    ...config,
+    topSpeed: Math.round(config.topSpeed * BONUS.flightFactor),
+    accel: config.accel * 2,
+  };
   const crossings = new Int8Array(live.length);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
@@ -224,16 +236,7 @@ export function stepRace(
     }
     const boosted = !!car.boostTicks;
     if (boosted) car.boostTicks = (car.boostTicks ?? 1) - 1;
-    const tuning =
-      boosted || car.flightTicks
-        ? {
-            ...config,
-            topSpeed: Math.round(
-              config.topSpeed * (boosted ? BONUS.boostFactor : BONUS.flightFactor),
-            ),
-            accel: config.accel * (boosted ? 3 : 2),
-          }
-        : config;
+    const tuning = boosted ? boostedConfig : car.flightTicks ? flyingConfig : config;
     crossings[i] = drive(car, track, tuning);
     car.keys = keys;
   }
