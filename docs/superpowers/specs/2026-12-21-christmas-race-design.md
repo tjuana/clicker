@@ -29,6 +29,17 @@ following `review-and-merge`. What it brings:
 and Grip still differ from each other. `RACE` and `GRIP_RACE` stay as presets for the handling tests
 and benchmarks.
 
+### Rules the review added
+
+- **No pickup before the start line.** A car collects a pickup only once it has crossed the line
+  (`lap > 0`). On the Ring the back rows of a full grid stand inside a pad's area, and without this
+  they took a pickup before moving.
+- **A late joiner takes the lowest free grid place.** A car that joins during the countdown goes
+  to the lowest place no car holds. After the shuffle, "the place after the top slot" may be
+  somebody's.
+- **Protocol 8.** The wire format is unchanged, but pickups changed meaning, so version-7 tabs
+  are sent to reload.
+
 ### 2. The Christmas look — client only
 
 The rules and the wire format are not touched.
