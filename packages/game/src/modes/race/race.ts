@@ -58,6 +58,34 @@ function validTarget(car: Car, tick: number): boolean {
   );
 }
 
+/** A loss of control without a reset: the controls are cut, the car slows, and it is immune for a while. */
+function spin(car: Car, tick: number): void {
+  car.boostTicks = 0;
+  car.oilTicks = BONUS.spinTicks;
+  car.immuneUntil = tick + BONUS.spinTicks + BONUS.immuneTicks;
+  // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
+  car.speed = Math.trunc(car.speed / 2) + 0;
+  car.vx = Math.trunc(car.vx / 2) + 0;
+  car.vy = Math.trunc(car.vy / 2) + 0;
+}
+
+/**
+ * One of a cracker shove's moves, done before the car's own drive so that the wall and the start
+ * line see the shoved position. The cumulative integer share makes the nine moves sum exactly to
+ * the vector, and nothing is carried over: what a wall refuses is lost.
+ */
+function shoveMove(car: Car): void {
+  const x = car.shoveX ?? 0;
+  const y = car.shoveY ?? 0;
+  if (!x && !y) return;
+  const k = (car.shoveStep ?? 0) + 1;
+  const n = BONUS.shoveTicks;
+  car.x += Math.trunc((x * k) / n) - Math.trunc((x * (k - 1)) / n) + 0;
+  car.y += Math.trunc((y * k) / n) - Math.trunc((y * (k - 1)) / n) + 0;
+  car.shoveStep = k;
+  if (k >= n) car.shoveX = car.shoveY = car.shoveStep = 0;
+}
+
 /** The cars on the field in race order: finishers by their finish tick, then the rest by progress. */
 export function raceOrder(state: RaceState, track: Track): Car[] {
   return order(state, track).map((i) => state.cars[i] as Car);
@@ -269,6 +297,7 @@ export function stepRace(
     blind[i] = car.resetTicks || car.oilTicks || car.flightTicks || car.jumpTicks ? 1 : 0;
     aloft[i] = (car.jumpTicks ? 1 : 0) | (car.flightTicks ? 2 : 0);
     if (car.resetTicks) {
+      car.shoveX = car.shoveY = car.shoveStep = 0;
       car.resetTicks--;
       if (!car.resetTicks) {
         const at = project(track, car.piece, car.x, car.y);
@@ -276,6 +305,7 @@ export function stepRace(
       }
       continue;
     }
+    if (car.shoveStep !== undefined && car.shoveStep < BONUS.shoveTicks) shoveMove(car);
     const keys = car.keys;
     if (car.oilTicks) {
       car.keys = 0;
@@ -296,6 +326,9 @@ export function stepRace(
 
   // Indices into `live` of the cars that entered a rocket pad this tick.
   const shooters: number[] = [];
+  // Likewise the cars that entered a cracker pad and an oil pad.
+  const crackers: number[] = [];
+  const oilers: number[] = [];
   const touchedBefore = Int32Array.from(live, (car) => car.touch);
   bump(live, track.bounds, config);
   // A push can carry a car back over the line it has just crossed. Its piece is then stale and
@@ -344,17 +377,10 @@ export function stepRace(
             car.vy = Math.round(car.vy * ratio);
           }
         }
-        if (kind === 'oil') {
-          // An immune car drives over it: no spin, no slow-down, no new deadline.
-          if (protectedCar(car, tick)) break;
-          car.boostTicks = 0;
-          car.oilTicks = BONUS.spinTicks;
-          car.immuneUntil = tick + BONUS.spinTicks + BONUS.immuneTicks;
-          // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
-          car.speed = Math.trunc(car.speed / 2) + 0;
-          car.vx = Math.trunc(car.vx / 2) + 0;
-          car.vy = Math.trunc(car.vy / 2) + 0;
-        }
+        // Oil and crackers resolve after the pads, in slot order: a cracker chooses its victims
+        // before any oil spin this tick has made a car immune.
+        if (kind === 'oil') oilers.push(i);
+        if (kind === 'cracker') crackers.push(i);
         if (kind === 'ramp') {
           car.jumpTicks = BONUS.jumpTicks;
           car.steer = car.turn = 0;
@@ -405,6 +431,68 @@ export function stepRace(
         changes.finished.push(car.slot);
       }
     }
+  }
+
+  // Crackers, then oil, each in ascending slot and each after every pad has been entered. A blast
+  // picks from the cars still vulnerable, so a second cracker sees what the first left.
+  if (crackers.length > 0) {
+    crackers.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+    const reach = BONUS.blastRadius * BONUS.blastRadius;
+    for (const c of crackers) {
+      const taker = live[c] as Car;
+      // The nearest few, kept sorted by (distance, slot) while one pass over the field fills them.
+      const near: Car[] = [];
+      const gaps: number[] = [];
+      for (let i = 0; i < live.length; i += 1) {
+        const rival = live[i] as Car;
+        if (i === c || !validTarget(rival, tick)) continue;
+        const dx = rival.x - taker.x;
+        const dy = rival.y - taker.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > reach) continue;
+        let at = near.length;
+        while (
+          at > 0 &&
+          (d2 < (gaps[at - 1] as number) ||
+            (d2 === gaps[at - 1] && rival.slot < (near[at - 1] as Car).slot))
+        )
+          at--;
+        if (at >= BONUS.blastVictims) continue;
+        near.splice(at, 0, rival);
+        gaps.splice(at, 0, d2);
+        if (near.length > BONUS.blastVictims) {
+          near.pop();
+          gaps.pop();
+        }
+      }
+      for (const victim of near) {
+        const dx = victim.x - taker.x;
+        const dy = victim.y - taker.y;
+        const d = Math.floor(Math.sqrt(dx * dx + dy * dy));
+        if (d >= 64) {
+          victim.shoveX = Math.trunc((dx * BONUS.shove) / d) + 0;
+          victim.shoveY = Math.trunc((dy * BONUS.shove) / d) + 0;
+        } else {
+          // On top of each other there is no direction: the higher slot goes right, the lower left.
+          victim.shoveX = victim.slot > taker.slot ? BONUS.shove : -BONUS.shove;
+          victim.shoveY = 0;
+        }
+        victim.shoveStep = 0;
+        spin(victim, tick);
+      }
+      changes.bursts.push({
+        kind: 'cracker',
+        slot: taker.slot,
+        x: taker.x,
+        y: taker.y,
+        victims: near.map((car) => car.slot),
+      });
+    }
+  }
+  if (oilers.length > 0) {
+    oilers.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+    // An immune car drives over it: no spin, no slow-down, no new deadline.
+    for (const i of oilers) if (!protectedCar(live[i] as Car, tick)) spin(live[i] as Car, tick);
   }
 
   // Rockets, resolved only now that every car has moved, crossed the line and taken its pads: the
