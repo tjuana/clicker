@@ -1,6 +1,6 @@
 import type { RaceDeltaMessage, RaceFullMessage, SnapshotMessage } from '@clicker/protocol';
 import { create } from 'zustand';
-import { trackShots } from './incoming';
+import { shownTick, trackShots } from './incoming';
 import { applyDelta, fromFull, type RaceModel, type Shot } from './model';
 import { playback } from './playback';
 import { createRaceTimeline, type RaceTimeline } from './timeline';
@@ -96,7 +96,11 @@ export function feedRace(
   // The same model back means the delta was old news.
   if (result.model === model) return null;
   timeline.arrive(result.model, now, true);
-  const shots = trackShots(useRace.getState().shots, result.events);
+  const shots = trackShots(
+    useRace.getState().shots,
+    result.events,
+    shownTick(timeline, result.model.tick, now),
+  );
   useRace.setState({ model: result.model, shots });
   if (result.events.length > 0) {
     playback.push(result.events, message.t);

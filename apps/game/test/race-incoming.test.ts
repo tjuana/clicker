@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION, type RaceDeltaMessage, type RaceFullMessage } from '@clicker/protocol';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isIncoming } from '../src/client/race/incoming';
+import { isIncoming, shownTick } from '../src/client/race/incoming';
 import { clearRace, feedRace, useRace } from '../src/client/race/store';
 
 type Event = RaceDeltaMessage['events'][number];
@@ -77,7 +77,7 @@ describe('a rocket coming at the own car', () => {
     feedRace(delta(14, []), 20);
     expect(incoming()).toBe(true);
     feedRace(delta(22, [arrival(ME, 10)]), 30);
-    expect(incoming()).toBe(false);
+    expect(incoming(23)).toBe(false);
   });
 
   it('does not show for a rocket at another car, nor for the own car firing', () => {
@@ -92,7 +92,8 @@ describe('a rocket coming at the own car', () => {
     feedRace(full(15, [rocket(0, ME)]), 0);
     expect(incoming()).toBe(true);
     feedRace(delta(16, [arrival(ME, 10)]), 10);
-    expect(incoming()).toBe(false);
+    expect(incoming(16)).toBe(true);
+    expect(incoming(23)).toBe(false);
   });
 
   it('goes when the due tick has passed even if the arrival never came', () => {
@@ -105,6 +106,35 @@ describe('a rocket coming at the own car', () => {
     feedRace(full(9, []), 0);
     feedRace(delta(10, [shotEvent(rocket(0, ME, 10, 22)), shotEvent(rocket(1, ME, 11, 23))]), 10);
     feedRace(delta(22, [arrival(ME, 10)]), 20);
-    expect(incoming()).toBe(true);
+    expect(incoming(23)).toBe(true);
+  });
+
+  describe('against the picture, which lags the newest delta by 4 ticks', () => {
+    const shown = (own = ME): boolean => {
+      const { shots, model, timeline } = useRace.getState();
+      const lagging = timeline === null ? null : { renderTick: () => (model?.tick ?? 0) - 4 + 0.6 };
+      return isIncoming(shots, own, shownTick(lagging, model?.tick ?? 0, 0));
+    };
+
+    it('waits for the picture to reach the shot and stays until it passes the due tick', () => {
+      feedRace(full(9, []), 0);
+      feedRace(delta(10, [shotEvent(rocket(0, ME, 10, 22))]), 10);
+      expect(shown()).toBe(false); // render tick 6
+      feedRace(delta(14, []), 20);
+      expect(shown()).toBe(true); // render tick 10
+      feedRace(delta(22, [arrival(ME, 10)]), 30);
+      expect(shown()).toBe(true); // render tick 18: the delta landed, the picture has not
+      feedRace(delta(26, []), 40);
+      expect(shown()).toBe(true); // render tick 22 = due
+      feedRace(delta(27, []), 50);
+      expect(shown()).toBe(false); // render tick 23
+    });
+
+    it('is not shown for a rocket at another car', () => {
+      feedRace(full(9, []), 0);
+      feedRace(delta(10, [shotEvent(rocket(0, 1, 10, 22))]), 10);
+      feedRace(delta(14, []), 20);
+      expect(shown()).toBe(false);
+    });
   });
 });
