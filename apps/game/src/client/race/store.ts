@@ -1,6 +1,7 @@
 import type { RaceDeltaMessage, RaceFullMessage, SnapshotMessage } from '@clicker/protocol';
 import { create } from 'zustand';
 import { applyDelta, fromFull, type RaceModel } from './model';
+import { playback } from './playback';
 import { createRaceTimeline, type RaceTimeline } from './timeline';
 
 interface RaceStore {
@@ -23,17 +24,18 @@ const EMPTY: RaceStore = { model: null, timeline: null, askedAt: null };
 export const useRace = create<RaceStore>(() => EMPTY);
 
 export function clearRace(): void {
+  playback.clear();
   useRace.setState(EMPTY);
 }
 
 type RaceEvents = RaceDeltaMessage['events'];
-const eventListeners = new Set<(events: RaceEvents) => void>();
+const eventListeners = new Set<(events: RaceEvents, tick: number) => void>();
 
 /**
  * Hears what happened in each tick as it arrives (laps, finishes, bumps): the sound needs them.
- * Called after the store holds the tick. Returns the way to stop listening.
+ * Called after the store holds the tick, with that tick. Returns the way to stop listening.
  */
-export function onRaceEvents(listener: (events: RaceEvents) => void): () => void {
+export function onRaceEvents(listener: (events: RaceEvents, tick: number) => void): () => void {
   eventListeners.add(listener);
   return () => {
     eventListeners.delete(listener);
@@ -67,6 +69,8 @@ export function feedRace(
       before.track === model.track &&
       before.tickMs === model.tickMs &&
       before.tick <= model.tick;
+    // Events queued for another race's ticks would fire at the wrong moment of this one.
+    if (!sameRace) playback.clear();
     const timeline = sameRace ? running : createRaceTimeline(model.tickMs);
     timeline.arrive(model, now, false);
     useRace.setState({ model, timeline, askedAt: null });
@@ -91,7 +95,8 @@ export function feedRace(
   timeline.arrive(result.model, now, true);
   useRace.setState({ model: result.model });
   if (result.events.length > 0) {
-    for (const listener of eventListeners) listener(result.events);
+    playback.push(result.events, message.t);
+    for (const listener of eventListeners) listener(result.events, message.t);
   }
   return null;
 }
