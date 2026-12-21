@@ -1,6 +1,6 @@
 # Ring race — design
 
-Date: 2026-10-26 · Status: **approved by delegation**. The owner answered "го" to "say 'take the
+Date: 2026-10-26 · Status: **approved by delegation**. The owner answered "go ahead" to "say 'take the
 recommendations' and I will go by them", so every open question of the
 [ring-race proposal](2026-10-23-ring-race-proposal.md) is answered here with its recommendation, or
 with a reason where this design departs from it. Answers that are mine, not his, are marked

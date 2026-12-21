@@ -1,7 +1,7 @@
 # Light cycles: polish and walls on a button — design
 
 Date: 2026-10-25 · Status: **approved in the brainstorm**; the owner then handed the rest over
-("не останавливайся делай все"), so every decision below that he did not answer himself is marked
+("keep going, do it all"), so every decision below that he did not answer himself is marked
 *(decided by me)* for him to look at later.
 
 Builds on the [light-cycles spec](2026-10-10-light-cycles-design.md) and answers the

@@ -1,7 +1,7 @@
 # The arena by the book — design
 
-Date: 2026-10-27 · Status: **approved in the brainstorm** ("пол — 1", "текстуры по книге сделаем,
-модели в тех долг", "го").
+Date: 2026-10-27 · Status: **approved in the brainstorm** ("floor — option 1", "let’s do textures by the book,
+defer models as technical debt", "go ahead").
 
 Builds on the [polish-and-walls design](2026-10-25-light-cycles-polish-and-walls-design.md), which
 gave the arena its floor, and on the [RTR study](2026-10-26-real-time-rendering-study.md), whose
@@ -156,7 +156,7 @@ numbers come from the frame meter: `P` in the arena, and
 
 ## 8. Outcome (plan 16, 2026-10-29)
 
-Agents wrote A, B and C, on the owner's "делай все по порядку", in the order of §2. Where the work
+Agents wrote A, B and C, on the owner's "do everything in order", in the order of §2. Where the work
 left this design:
 
 - **A** needed no re-tune of `look.ts`: the halo kept its size. Its cost exists only with the

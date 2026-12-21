@@ -7,6 +7,8 @@ picks a game; the server runs it, so every player sees the same world and the sa
 It runs on Cloudflare's free tier: a Worker serves the client, and each room lives in a Durable
 Object that talks to players over WebSockets.
 
+Start with the [documentation map](docs/README.md) for mode-specific designs, plans and prior audits.
+
 ## How to play
 
 1. Open the game and create a room.

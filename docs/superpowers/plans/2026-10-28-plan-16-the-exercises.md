@@ -7,7 +7,7 @@ the floor on three's `Reflector` with a Gaussian of our own, the bikes' procedur
 measured before and after.
 
 **Why agents write them:** plan 15 prepared these for the owner to write. On 2026-10-28 he said
-"делай все по порядку": the agents write them, in the study's order, and each step still ends with
+"do everything in order": the agents write them, in the study's order, and each step still ends with
 a summary of the book's idea behind it and its numbers.
 
 **Spec:** [the arena by the book](../specs/2026-10-27-arena-by-the-book-design.md) for 2–4; the

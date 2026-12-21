@@ -14,7 +14,7 @@ builds on: mode interface, clock-driven tick, full/delta, timeline, bots, speed 
 
 A ring race for up to 20 participants with bots, steered from the keyboard (and on-screen buttons on
 a phone), that looks good: textured track and ground, real lighting, proper car models. The owner's
-words: "кольцевая гонка … красивые с текстурами".
+words: "circuit racing … good-looking, with textures".
 
 ## 2. What the platform already gives, and what the race needs that it lacks
 
@@ -58,7 +58,7 @@ cycles went through (plans 6–8).
 |---|---|---|---|
 | **A. Low-poly kit + PBR ground + HDRI** (recommended) | [Kenney Racing Kit](https://kenney.nl/assets/racing-kit) (CC0: roads, borders, pitstop, flags, fences, bridges) and the [Car Kit](https://kenney.nl/assets/car-kit) the owner already downloaded; CC0 PBR textures (ambientCG, Poly Haven) for grass, asphalt and kerbs; a CC0 HDRI from Poly Haven for sky, lighting and reflections; soft shadows | One coherent style; everything CC0; light enough for a phone; the kit is tile-based, which maps straight onto sectors (see §5) | Stylised, not realistic |
 | B. Realistic PBR | Photo-scanned textures and detailed models | Looks closest to a real race | Heavy downloads; realistic ground next to toy-like cars looks wrong; licences vary model by model |
-| C. Neon, like the light cycles | Reflective dark ground, glowing track edges, bloom | Reuses the arena's language and code | Not what the owner asked for ("с текстурами") |
+| C. Neon, like the light cycles | Reflective dark ground, glowing track edges, bloom | Reuses the arena's language and code | Not what the owner asked for ("with textures") |
 
 Recommendation: **A**. A budget to hold it to, measured, not guessed: first load ≤ 5 MB compressed
 for the race scene (KTX2/Basis textures, Draco or meshopt geometry), 60 fps with 20 cars on the

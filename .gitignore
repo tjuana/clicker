@@ -10,3 +10,7 @@ playwright-report/
 apps/game/shots/
 .playwright/
 .claude/worktrees/
+
+# Local production files, including worktrees with a symlink to the shared studio.
+/.studio/
+/.studio
