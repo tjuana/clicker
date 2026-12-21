@@ -8,8 +8,9 @@ import { type Browser, type BrowserContext, expect, type Page, test } from '@pla
  * the count does not depend on what is alive either, because a dead particle is still drawn,
  * collapsed to a point.
  */
-// Wheels and their shadows, turbine plumes and the flight pads add four draws.
-const RACE_CALLS = 21;
+// Wheels and their shadows, turbine plumes and the pickup pads (one mesh for every kind) add four
+// draws; the gifts over the pads two (box and ribbon) and the snow one.
+const RACE_CALLS = 24;
 /**
  * The arena: 30 draws at most. Each is one of: the scene (grid, walls, bikes, the floor's plane,
  * four border boxes: 8), the floor's reflection (three's Reflector draws the arena again without
