@@ -37,6 +37,8 @@ const LEVEL = {
   engine: 0.25,
   chord: 0.07,
   thud: 0.3,
+  bell: 0.06,
+  bonk: 0.05,
 };
 
 /** An exponential ramp cannot reach 0, so a sound dies to this instead. */
@@ -107,6 +109,9 @@ export interface Synth {
   lap: (delay: number) => void;
   finish: (delay: number) => void;
   thud: (delay: number) => void;
+  /** A sleigh bell for a pickup taken and a comic bonk for a rocket's hit, put back by `delay`. */
+  bell: (delay: number) => void;
+  bonk: (delay: number) => void;
 }
 
 /** The engine's voice: the looping recording through a gain and a low-pass, both set by `engineVoice`. */
@@ -389,6 +394,34 @@ export function createSynth(): Synth {
       if (engine === null || muted || engine.ctx.state !== 'running') return;
       const { ctx, master } = engine;
       tone(ctx, master, 'sine', 120, 40, 0.1, ctx.currentTime + delay, 0.18, LEVEL.thud);
+    },
+
+    bell: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      const at = ctx.currentTime + delay;
+      // A bell's partials are not harmonic; struck twice, a little apart, it reads as a sleigh bell.
+      for (const [strike, dur] of [
+        [0, 0.6],
+        [0.11, 0.4],
+      ] as const) {
+        for (const [ratio, share] of [
+          [1, 1],
+          [2.76, 0.5],
+          [5.4, 0.25],
+        ] as const) {
+          const pitch = 1568 * ratio;
+          tone(ctx, master, 'sine', pitch, pitch, 0.01, at + strike, dur, LEVEL.bell * share, 0.002);
+        }
+      }
+    },
+
+    bonk: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      const at = ctx.currentTime + delay;
+      tone(ctx, master, 'square', 330, 80, 0.25, at, 0.3, LEVEL.bonk);
+      tone(ctx, master, 'sine', 160, 60, 0.2, at, 0.25, LEVEL.thud);
     },
 
     setMuted: (value) => {
