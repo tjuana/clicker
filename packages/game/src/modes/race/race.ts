@@ -256,9 +256,13 @@ export function stepRace(
     accel: config.accel * 2,
   };
   const crossings = new Int8Array(live.length);
+  // Whether each car began its move out of control or in the air: such a car collects nothing on
+  // that move, even though the occupancy latch still follows it.
+  const blind = new Uint8Array(live.length);
   const reset = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
+    blind[i] = car.resetTicks || car.oilTicks || car.flightTicks || car.jumpTicks ? 1 : 0;
     if (car.resetTicks) {
       car.resetTicks--;
       if (!car.resetTicks) {
@@ -313,7 +317,7 @@ export function stepRace(
             : undefined;
         if (lane === undefined || Math.abs(moved.lateral - lane) > PAD_HALF_WIDTH) continue;
         inside = true;
-        if (car.onPad || car.flightTicks) break;
+        if (car.onPad || blind[i]) break;
         const hz = config.ticksPerSecond;
         if (kind === 'flight') car.flightTicks = 3 * hz;
         if (kind === 'boost') {
