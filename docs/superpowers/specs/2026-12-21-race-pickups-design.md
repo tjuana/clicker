@@ -3,6 +3,9 @@
 **Date:** 2026-12-21. **Status:** approved by the owner on 2026-12-21, with the review's edits
 (immunity is a timer, effects may take a mesh each, no `jump` event). **Branch:**
 `docs/race-pickups-spec`. **Retro:** 2026-12-23, so the deploy is on 2026-12-22 at the latest.
+**Built:** the planned build — deck, immunity, protocol 9, ramp, visible rocket, cracker — in
+[plan 31](../plans/2026-12-21-plan-31-race-pickups.md). Snowball and icicle are not built; their
+cards are dealt as boost.
 
 ## Why
 
@@ -97,10 +100,13 @@ being knocked down again before it has driven away. The rehearsal below sets the
 resets. Below, a car is **protected** while it is immune, airborne (a jump or flight) or rolling,
 and **vulnerable** otherwise.
 
-1. Drive and bump from the same starting picture. Exclude jump, flight and reset for their
-   entire last move too. Keep the existing touch mask from before bump to identify new pairs.
-   Settle crossings and finishes for everyone before awarding anything. Finished cars cruise
-   as today, lose pickup effects and cannot deal or receive new hits. Cars outside the field
+1. Drive and bump from the same starting picture. Exclude jump and flight for their entire
+   last move too. A recovering car rejoins the bumps on its last reset move, as before plan
+   31: it is immune, and a bump is not a hit. Keep the existing touch mask from before bump to
+   identify new pairs. Settle crossings and finishes for everyone before awarding anything.
+   Finished cars cruise as today and cannot deal or receive new hits; an effect already running
+   on a finisher simply runs out. A round that ends without a step (its deadline, or everyone
+   gone) drops the shots in flight too. Cars outside the field
    and cars at lap zero or below cannot collect, ram, fire or be hit.
 2. Sample the live pad under each centre after bump. Keep today's inclusive half-length 1,024
    and half-width 778. A pad is shared. Only entry counts. Update the occupancy latch even
@@ -199,7 +205,7 @@ actual number of kinds. Draw the wedge as a striped perspective graphic in its p
 
 | Gift | Seen by everyone | Heard only by the player involved |
 | --- | --- | --- |
-| Yellow ramp, double chevron | Pitch up then down, parabolic lift peaking at 1,536 units, ground shadow and 6 ticks of dust on landing | Jumper hears a thud on landing |
+| Yellow ramp, double chevron | Pitch up then down, parabolic lift peaking 0.2 tile above the road (below the chase camera at 0.29; 1,536 units rose above it into the sky), the camera rising half as much with a jumper it follows, ground shadow and dust on landing | Jumper hears a thud on landing |
 | Magenta cracker, star | 9-tick expanding ring of confetti to the blast radius, victims skid | Taker hears a pop, victims a skid |
 | White ball, spiral | Rolling open bands around the car, 6-tick spray on a ram | Owner hears a crunch on break, victim a skid |
 | Red rocket, arrow | Bright nose with a short tail from launch to the moving target | Shooter hears a zip |
@@ -267,7 +273,8 @@ end-to-end test and `apps/game/e2e/frame.spec.ts`.
   seed, separately for Classic and Grip. Record resets, spins and finishes against the base.
   Require at most **25 resets per race on average** per handling, no loss of control inside a
   car's immunity window and no decrease in total finishers. If a cut fails, remove it and rerun.
-- Assert the shipped build's fixed draw-call count — today's 24 plus one per new effect mesh — in
+- Assert the shipped build's fixed draw-call count — today's 24 plus the rocket mesh and the
+  confetti pool, 26 on the Ring — in
   empty, hidden-pad and overlapping-effect frames with 18 and 20 cars.
 - GPU time with `pnpm --filter @clicker/app run measure` (a race of twenty, dpr 1 and 2) on the
   owner's M2, production builds of `100bc87` and the new build. On 2026-12-21 one build measured
