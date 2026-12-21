@@ -151,6 +151,22 @@ describe('the race mode', () => {
   describe('a player who joins in the countdown', () => {
     const track = buildTrack(TRACKS.ring as TrackData);
 
+    it('never takes a place another car holds, however the grid was shuffled', () => {
+      const six = ['1', '2', '3', '4', '5', '6'];
+      const clashes: number[] = [];
+      for (let seed = 1; seed <= 200; seed += 1) {
+        let state = raceMode.create(42);
+        for (const id of six) state = raceMode.addPlayer(state, id, false, 0, config, settings);
+        state = raceMode.startRound(state, seed, config, settings);
+        // The car in the top slot leaves, and somebody else joins.
+        state = raceMode.removePlayers?.(state, ['6']) as RaceState;
+        state = raceMode.addPlayer(state, '7', false, 0, config, settings);
+        const spots = new Set(state.cars.map((car) => `${car.x},${car.y}`));
+        if (spots.size !== state.cars.length) clashes.push(seed);
+      }
+      expect(clashes).toEqual([]);
+    });
+
     it('takes the next place on the grid and races', () => {
       const grid = build(['1', '2'], new Set());
       const joined = raceMode.addPlayer(grid, '3', false, 0, config, settings);

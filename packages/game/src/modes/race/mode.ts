@@ -80,16 +80,21 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     if (state.index[publicId] !== undefined) return state;
     // A new car takes the next free slot.
     const slot = state.cars.reduce((top, car) => Math.max(top, car.slot + 1), 0);
-    // In the countdown the cars stand still on the grid: the newcomer takes the next spot, where
-    // `startRace` would have put it, and races. Slots were numbered from zero at the start, so
-    // the next slot is the first spot beyond the shuffled grid.
+    // In the countdown the cars stand still on the grid: the newcomer takes the lowest place no
+    // car holds, and races. Not "the one after the top slot": the grid was shuffled, and when a
+    // car has left, that place may already be somebody's.
     if (state.onGrid && state.tick === 0) {
+      const road = trackOf(state);
+      const held = new Set(state.cars.map((car) => `${car.x},${car.y}`));
+      let place = 0;
+      let spot = gridSpot(road, configOf(state), place);
+      while (held.has(`${spot.x},${spot.y}`)) spot = gridSpot(road, configOf(state), ++place);
       const car = {
         ...newCar(slot, publicId, bot),
-        ...gridSpot(trackOf(state), configOf(state), slot),
+        ...spot,
         boostTicks: Math.min(
           BONUS.launchCap,
-          Math.floor(slot / trackOf(state).gridColumns) * BONUS.launchTicksPerRow,
+          Math.floor(place / road.gridColumns) * BONUS.launchTicksPerRow,
         ),
       };
       return withCars(state, [...state.cars, car]);
