@@ -47,6 +47,7 @@ export function driveGrip(car: Car, track: Track, config: RaceConfig): number {
   // Along the nose: the same gas, brake, drag and grass limit as the classic model.
   let f = (car.vx * cos(car.heading) + car.vy * sin(car.heading)) / ONE;
   let c = (-car.vx * sin(car.heading) + car.vy * cos(car.heading)) / ONE;
+  if (road && f > top * S) f = Math.max(top * S, f - config.grassDrag * S);
   f = alongAfter(f, car.keys, config, top * S, S);
   if (!road && f > grass * S) {
     f = Math.max(grass * S, f - config.grassDrag * S);

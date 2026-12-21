@@ -34,6 +34,8 @@ export function Lobby({
 }) {
   const error = useClient((state) => state.lastError);
   const players = snapshot?.players ?? [{ id: you ?? '', name, connected: true, bot: false }];
+  const online = players.filter((p) => p.connected && !p.bot).length;
+  const bots = players.filter((p) => p.bot).length;
   const mode: Mode = snapshot?.mode ?? 'clicker';
   const speed = snapshot?.mode === 'cycles' ? snapshot.data.speed : null;
   const walls = snapshot?.mode === 'cycles' ? snapshot.data.walls : null;
@@ -56,10 +58,30 @@ export function Lobby({
     <Screen>
       {/* The room id is a 22-character token: the invite link is what a person actually uses. */}
       <h1 style={{ fontSize: 28, margin: 0 }}>{strings.lobbyTitle}</h1>
+      {mode === 'race' && (
+        <section
+          data-testid="race-controls"
+          style={{ background: theme.surface, padding: 12, borderRadius: 12, lineHeight: 1.5 }}
+        >
+          <strong style={{ color: theme.goldBright }}>Race controls</strong>
+          <div>↑ W · Gas　 ↓ S · Brake　 ← A / D → · Steer</div>
+          <div>Touch · Drag up to drive, down to brake, sideways to steer.</div>
+          <small>Brake before bends. Green boosts speed. Blue flies over rivals.</small>
+          <details style={{ marginTop: 6 }}>
+            <summary style={{ cursor: 'pointer' }}>Grid, pickups and race rules</summary>
+            <HowTo how={strings.ringRace.howTo} />
+          </details>
+        </section>
+      )}
       {/* Labelled, and deliberately without a border: bordered it read as a filled-in text field,
           especially with a single name in it directly above the invite input. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={{ color: theme.muted }}>{strings.players}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: theme.muted }}>{strings.players}</span>
+          <strong data-testid="online-count" style={{ color: '#7cf4f6' }}>
+            {online} online{bots ? ` · ${bots} AI` : ''}
+          </strong>
+        </div>
         <ul
           data-testid="players"
           style={{
@@ -103,7 +125,6 @@ export function Lobby({
         </p>
       )}
       {mode === 'cycles' ? <HowToPlay onKey={walls === 'button'} /> : null}
-      {mode === 'race' ? <HowTo how={strings.ringRace.howTo} /> : null}
       {/* One grey line, never two: side by side these two said the same thing twice. */}
       <p style={{ color: theme.muted, margin: 0 }}>
         {players.length === 1 ? strings.alone : strings.inviteHint}

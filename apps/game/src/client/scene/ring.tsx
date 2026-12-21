@@ -96,7 +96,7 @@ function Track({ id }: { id: TrackId }) {
     const ground = new MeshStandardMaterial({
       map: temple ? null : groundMap,
       roughness: 1,
-      color: temple ? '#596472' : GRASS_TINT,
+      color: temple ? '#cadce5' : GRASS_TINT,
     });
     // At least today's size; a track wider than that would show the ground's edge.
     const { minX, maxX, minZ, maxZ } = road.bounds;
@@ -115,7 +115,7 @@ function Track({ id }: { id: TrackId }) {
       barriers.setMatrixAt(i, spot.matrix);
       barriers.setColorAt(
         i,
-        paint.set(block.red ? (temple ? '#274154' : BARRIER.red) : BARRIER.white),
+        paint.set(block.red ? (temple ? '#a64023' : BARRIER.red) : BARRIER.white),
       );
     });
     barriers.castShadow = true;
@@ -223,8 +223,8 @@ export default function Ring({ track = 'ring' }: { track?: string }) {
       camera={{ fov: OVERVIEW.fov, near: OVERVIEW.near, far: OVERVIEW.far }}
       style={{ width: '100%', height: '100%' }}
     >
-      {id === 'temple' && <color attach="background" args={['#d5e2e9']} />}
-      {id === 'temple' && <fogExp2 attach="fog" args={['#d5e2e9', 0.063]} />}
+      {id === 'temple' && <color attach="background" args={['#cddce3']} />}
+      {id === 'temple' && <fogExp2 attach="fog" args={['#cddce3', 0.043]} />}
       <FrameMeter />
       <Suspense fallback={null}>
         <Environment

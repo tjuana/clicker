@@ -26,10 +26,11 @@ from four seconds of energy that refill in eight, and every kill adds a second.
 **Race** — three laps of a track the host picks in the lobby: the Temple of Speed, after Monza and
 twice the Ring's width, or the shorter Ring. Tracks are straights and arcs at any angle; the road is
 drawn from the rules' own geometry, with textured asphalt and grass under a real sky. W / ↑ gas,
-S / ↓ brake, A / D or the arrows steer; on a phone, drag the stick up for gas, down to brake and sideways to steer. Two handlings, picked in the
-lobby: Classic, as it always drove, and Grip, a car with momentum that slides past its tyres'
-limit. The engine is a recorded Mini Cooper pitched through four gears. Cars bump each other, up
-to twenty racers with bots, ranked by laps and time. Everything runs on the server; the client draws.
+S / ↓ brake, A / D or the arrows steer; on a phone, drag the stick up for gas, down to brake and sideways to steer. Brake before tight bends. Classic widens the turning
+circle at speed and Grip lets the tyres slide. Starting positions are shuffled each race and the
+rear rows get a short launch boost. Temporary pads change lanes and type during the race. Green
+gives turbo, blue flies over other cars, orange spills oil and red flips a nearby rival ahead.
+The lobby and race count connected people separately from bots. The star marks the fastest lap.
 
 In any scene, **P** shows what a frame costs: frame time (with a count of the slow frames among the last 120), GPU and CPU milliseconds, draw calls,
 triangles and the canvas size. On a phone open the game with `?meter=1` (`?meter=0` hides it again).
@@ -107,7 +108,7 @@ pnpm --filter @clicker/app run deploy     # build and publish to Cloudflare
 
 | Part | State |
 |---|---|
-| Game rules (`packages/game`) | clicker, light cycles and the race, 555 tests |
+| Game rules (`packages/game`) | clicker, light cycles and the race, 567 tests |
 | Wire format (`packages/protocol`) | version 7, 143 tests |
 | Room server and client (`apps/game`) | 418 tests, including integration tests in the Workers runtime |
 | End to end | a clicker round, a light-cycle round against bots, walls on a key, a race, the track picker, and the draw calls of a frame, desktop and phone |

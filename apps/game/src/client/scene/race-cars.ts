@@ -76,6 +76,8 @@ const ONE = new Vector3(1, 1, 1);
 const place = new Matrix4();
 const spot = new Vector3();
 const turn = new Quaternion();
+const tilt = new Quaternion();
+const nose = new Vector3(0, 0, 1);
 /** A car with no place this frame: scaled to nothing, so it draws no pixel. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
@@ -94,6 +96,8 @@ export function poseCars(
   meshes: readonly InstancedMesh[],
   sample: Sample,
   lift?: Float32Array,
+  roll?: Float32Array,
+  skid?: Float32Array,
 ): void {
   for (const mesh of meshes) {
     for (let i = 0; i < CAR.capacity; i++) mesh.setMatrixAt(i, HIDDEN);
@@ -101,7 +105,9 @@ export function poseCars(
   for (let k = 0; k < sample.count; k++) {
     const car = sample.cars[k];
     if (car === undefined || car.slot >= CAR.capacity) continue;
-    turn.setFromAxisAngle(UP, carYaw(car.heading));
+    turn
+      .setFromAxisAngle(UP, carYaw(car.heading) + (skid?.[car.slot] ?? 0))
+      .multiply(tilt.setFromAxisAngle(nose, roll?.[car.slot] ?? 0));
     place.compose(
       spot.set(
         car.x / TILE,

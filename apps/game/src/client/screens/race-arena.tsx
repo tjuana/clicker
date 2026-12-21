@@ -4,7 +4,7 @@ import { useRaceSound } from '../audio/use-race-sound';
 import { secondsLeft, useServerClock } from '../clock';
 import { Joystick } from '../race/joystick';
 import '../race/hud.css';
-import { FinishedBanner, RaceBar, Speed, TopFive } from '../race/hud';
+import { FinishedBanner, RaceBar, RaceDetails, Speed, TopFive } from '../race/hud';
 import { createRaceKeys, SOURCE_BITS } from '../race/keys';
 import { shownTrack } from '../race/shown-track';
 import { useRace } from '../race/store';
@@ -95,6 +95,7 @@ export function RaceArena({ onKeys }: { onKeys: (mask: number) => void }) {
         </Suspense>
       </SceneBoundary>
       <RaceBar />
+      <RaceDetails />
       <TopFive />
       <Speed />
       <FinishedBanner />

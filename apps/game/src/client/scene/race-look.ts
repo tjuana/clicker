@@ -121,6 +121,7 @@ export const CAR = {
  * it: a camera nailed to the car shakes the whole picture with every correction the car makes.
  */
 export const CHASE = {
+  speedFov: 9,
   behind: 0.67,
   above: 0.29,
   /** How far ahead of the car, and how high, the camera looks. */
