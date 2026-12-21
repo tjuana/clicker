@@ -561,6 +561,43 @@ describe('the grid before the start line', () => {
     }
 });
 
+describe('the grid under gas', () => {
+  for (const config of [ARCADE, ARCADE_GRIP])
+    for (const id of ['ring', 'temple']) {
+      it(`${id} ${config.handling}: a grid holding gas takes no pickup while its cars are on lap 0`, () => {
+        const road = buildTrack(TRACKS[id] as TrackData);
+        const failing: number[] = [];
+        // Every third seed: the defect shows in nine seeds of ten, and the file stays fast.
+        for (let seed = 1; seed <= 200; seed += 3) {
+          const cars = Array.from({ length: 20 }, (_, slot) => ({
+            ...newCar(slot, `p${slot}`, false),
+            keys: GAS,
+          }));
+          let state = startRace(
+            { ...emptyRace(id, 1, cars, config.handling), padSeed: seed },
+            road,
+            config,
+          );
+          // Three seconds: long enough for the back rows to roll through the pad area, which a
+          // single tick cannot show.
+          for (let t = 0; t < 90 && !failing.includes(seed); t++) {
+            state = stepRace(state, road, config).state;
+            const hit = state.cars.some(
+              (car) =>
+                car.lap === 0 &&
+                ((car.flightTicks ?? 0) > 0 ||
+                  (car.oilTicks ?? 0) > 0 ||
+                  (car.resetTicks ?? 0) > 0 ||
+                  (car.boostTicks ?? 0) > BONUS.launchCap),
+            );
+            if (hit) failing.push(seed);
+          }
+        }
+        expect(failing).toEqual([]);
+      });
+    }
+});
+
 describe('the pickups the server actually deals', () => {
   const SEED = 4242;
   /** A pad of this kind on show at some tick: where it lies, and the tick a step must run at. */
