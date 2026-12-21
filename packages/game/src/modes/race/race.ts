@@ -38,6 +38,25 @@ function order(state: RaceState, track: Track): number[] {
     });
 }
 
+/**
+ * Out of reach of a rocket's hit: still inside the deadline a loss of control bought, or off the
+ * ground. Ordinary bumps and the pads that help a car ignore it.
+ */
+function protectedCar(car: Car, tick: number): boolean {
+  return tick <= (car.immuneUntil ?? -1) || !!car.jumpTicks || !!car.flightTicks;
+}
+
+/** Whether a rocket can hit the car: on the field, racing, past the grid, and not protected. */
+function validTarget(car: Car, tick: number): boolean {
+  return (
+    onField(car) &&
+    car.finish === null &&
+    car.lap > 0 &&
+    !car.resetTicks &&
+    !protectedCar(car, tick)
+  );
+}
+
 /** The cars on the field in race order: finishers by their finish tick, then the rest by progress. */
 export function raceOrder(state: RaceState, track: Track): Car[] {
   return order(state, track).map((i) => state.cars[i] as Car);
@@ -237,6 +256,7 @@ export function stepRace(
     accel: config.accel * 2,
   };
   const crossings = new Int8Array(live.length);
+  const reset = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
     if (car.resetTicks) {
@@ -310,8 +330,11 @@ export function stepRace(
           }
         }
         if (kind === 'oil') {
+          // An immune car drives over it: no spin, no slow-down, no new deadline.
+          if (protectedCar(car, tick)) break;
           car.boostTicks = 0;
-          car.oilTicks = Math.round(BONUS.oilSeconds * hz);
+          car.oilTicks = BONUS.spinTicks;
+          car.immuneUntil = tick + BONUS.spinTicks + BONUS.immuneTicks;
           // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
           car.speed = Math.trunc(car.speed / 2) + 0;
           car.vx = Math.trunc(car.vx / 2) + 0;
@@ -329,7 +352,7 @@ export function stepRace(
     let target: Car | undefined;
     let nearest = BONUS.range;
     for (const rival of live) {
-      if (rival.finish !== null || rival.flightTicks || rival.resetTicks) continue;
+      if (!validTarget(rival, tick)) continue;
       const gap = progress(rival, track) - progress(owner, track);
       if (gap > 0 && gap <= nearest) {
         target = rival;
@@ -339,7 +362,8 @@ export function stepRace(
     if (target) {
       target.speed = target.vx = target.vy = target.turn = target.steer = 0;
       target.boostTicks = target.oilTicks = 0;
-      target.resetTicks = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
+      target.resetTicks = reset;
+      target.immuneUntil = tick + reset + BONUS.immuneTicks;
     }
   }
 
