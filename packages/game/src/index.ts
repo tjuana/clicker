@@ -60,7 +60,6 @@ export {
   BOOST,
   FLIGHT_PADS,
   FLYING,
-  lanes,
   layoutTick,
   PAD_HALF_LENGTH,
   PAD_HALF_WIDTH,

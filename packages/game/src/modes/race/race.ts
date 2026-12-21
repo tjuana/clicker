@@ -5,7 +5,7 @@ import { bump } from './bump';
 import { type Car, onField } from './car';
 import type { RaceConfig } from './config';
 import { drive } from './drive';
-import { BONUS, lanes, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
+import { BONUS, FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
@@ -267,7 +267,9 @@ export function stepRace(
           ? drop?.kind === kind
             ? drop.lateral
             : undefined
-          : lanes(kind, track.id)[moved.piece];
+          : kind === 'flight'
+            ? FLIGHT_PADS[track.id]?.[moved.piece]
+            : undefined;
         if (lane === undefined || Math.abs(moved.lateral - lane) > PAD_HALF_WIDTH) continue;
         inside = true;
         if (car.onPad || car.flightTicks) break;

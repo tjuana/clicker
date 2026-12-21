@@ -26,18 +26,10 @@ export const BONUS = {
   hidden: 36,
   range: 3 * TILE,
 };
-export const PADS = {
-  flight: FLIGHT_PADS,
-  boost: { temple: { 5: 0, 18: -1200 }, ring: { 3: 0 } },
-  oil: { temple: { 8: 1100 }, ring: { 6: 700 } },
-  rocket: { temple: { 12: -1150 }, ring: { 11: -650 } },
-} satisfies Record<string, typeof FLIGHT_PADS>;
-export type PadKind = keyof typeof PADS;
-export const PAD_KINDS = Object.keys(PADS) as PadKind[];
-export function lanes(kind: PadKind, id: string) {
-  const table: typeof FLIGHT_PADS = PADS[kind];
-  return table[id] ?? {};
-}
+// The order the pads are checked in. Boost, oil and rocket pads exist only as `pickup` deals them;
+// the fixed table above is the flight pads of the non-arcade presets.
+export const PAD_KINDS = ['flight', 'boost', 'oil', 'rocket'] as const;
+export type PadKind = (typeof PAD_KINDS)[number];
 
 // Each straight has its own phase. Both the renderer and server can reconstruct
 // any tick after joining late, without sending objects in every frame.

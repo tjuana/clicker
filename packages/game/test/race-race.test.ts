@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { carFlags } from '../src/modes/race';
 import { alongAfter, BRAKE, type Car, GAS, LEFT } from '../src/modes/race/car';
 import { ARCADE, ARCADE_GRIP, RACE } from '../src/modes/race/config';
-import { cos, ONE, sin } from '../src/modes/race/fixed';
+import { cos, ONE, sin, TILE } from '../src/modes/race/fixed';
 import { BONUS, FLYING, layoutTick, padLayout, pickup } from '../src/modes/race/flight';
 import { over, raceResults, standings, startRace, stepRace } from '../src/modes/race/race';
 import { emptyRace, newCar, type RaceState } from '../src/modes/race/state';
@@ -457,42 +457,11 @@ describe('the step', () => {
 });
 
 describe('arcade race', () => {
-  function pad(piece: number, lateral: number, extra: Partial<Car> = {}) {
-    const along = (track.pieces[piece]?.length ?? 0) / 2;
-    return placed(piece, along, { ...point(track, piece, along, lateral), ...extra });
-  }
-  function advance(state: RaceState, n = 1) {
-    let next = state;
-    for (let i = 0; i < n; i++) next = stepRace(next, track, ARCADE).state;
-    return next;
-  }
   it('has a 103-tick acceleration curve and a higher road limit', () => {
     let v = 0;
     for (let i = 0; i < 102; i++) v = alongAfter(v, GAS, ARCADE, ARCADE.topSpeed);
     expect(v).toBeLessThan(ARCADE.topSpeed);
     expect(alongAfter(v, GAS, ARCADE, ARCADE.topSpeed)).toBe(246);
-  });
-  it('turbo exceeds road speed and fades back to the normal limit', () => {
-    const s = advance(pad(3, 0, { speed: 240, keys: GAS, lap: 1 }), 10);
-    expect(s.cars[0]?.speed).toBeGreaterThan(ARCADE.topSpeed);
-    expect(advance(s, 55).cars[0]?.boostTicks).toBe(0);
-  });
-  it('oil cancels turbo and cuts speed, unless airborne', () => {
-    const car = advance(pad(6, 700, { speed: 100, boostTicks: 3, lap: 1 })).cars[0];
-    expect(car?.boostTicks).toBe(0);
-    expect(car?.speed).toBeLessThan(51);
-    expect(car?.oilTicks).toBeGreaterThan(0);
-    expect(advance(pad(6, 700, { flightTicks: 10, lap: 1 })).cars[0]?.oilTicks).toBeFalsy();
-  });
-  it('recovers the nearest rival without restarting the race or losing a lap', () => {
-    const state = pad(11, -650, { lap: 2 });
-    const rival = placed(11, 6500, { slot: 1, lap: 2, keys: GAS }).cars[0] as Car;
-    state.cars.push(rival);
-    const hit = advance(state);
-    expect(hit.cars[1]?.resetTicks).toBe(30);
-    const resumed = advance(hit, 31);
-    expect(resumed.cars[1]?.lap).toBe(2);
-    expect(resumed.cars[1]?.speed).toBeGreaterThan(0);
   });
   for (const config of [ARCADE, ARCADE_GRIP])
     for (const id of ['temple', 'ring']) {
@@ -590,4 +559,71 @@ describe('the grid before the start line', () => {
         expect(bad).toEqual([]);
       });
     }
+});
+
+describe('the pickups the server actually deals', () => {
+  const SEED = 4242;
+  /** A pad of this kind on show at some tick: where it lies, and the tick a step must run at. */
+  function dealt(kind: 'boost' | 'flight' | 'oil' | 'rocket') {
+    for (let tick = 1; tick <= 2 * BONUS.period; tick++) {
+      const pads = padLayout(track.id, SEED, tick)[kind];
+      const piece = Object.keys(pads)[0];
+      if (piece !== undefined)
+        return { piece: Number(piece), lateral: pads[Number(piece)] as number, tick };
+    }
+    throw new Error(`no ${kind} pad is ever dealt on the ring for seed ${SEED}`);
+  }
+  /** One car on the dealt pad, lap 1, so that the step at `tick` finds it in the pad's middle. */
+  function onDealt(kind: 'boost' | 'flight' | 'oil' | 'rocket', extra: Partial<Car> = {}) {
+    const { piece, lateral, tick } = dealt(kind);
+    const along = (track.pieces[piece]?.length ?? 0) / 2;
+    const state = placed(
+      piece,
+      along,
+      { ...point(track, piece, along, lateral), lap: 1, ...extra },
+      tick - 1,
+    );
+    return { ...state, padSeed: SEED };
+  }
+  const step = (state: RaceState) => stepRace(state, track, ARCADE).state;
+  const advanceDealt = (state: RaceState, n: number) => {
+    let next = state;
+    for (let i = 0; i < n; i++) next = step(next);
+    return next;
+  };
+
+  it('a boost pad gives the turbo above the launch boost and above road speed', () => {
+    const car = step(onDealt('boost', { speed: 240, keys: GAS })).cars[0] as Car;
+    expect(car.boostTicks).toBeGreaterThan(BONUS.launchCap);
+    expect(car.speed).toBeGreaterThan(ARCADE.topSpeed);
+  });
+  it('turbo fades back to the normal limit', () => {
+    const boosted = step(onDealt('boost', { speed: 240, keys: GAS }));
+    expect(advanceDealt(boosted, 60).cars[0]?.boostTicks).toBe(0);
+  });
+  it('oil cancels turbo, unless the car is airborne', () => {
+    const car = step(onDealt('oil', { speed: 100, boostTicks: 3 })).cars[0] as Car;
+    expect(car.boostTicks).toBe(0);
+    expect(step(onDealt('oil', { flightTicks: 10 })).cars[0]?.oilTicks).toBeFalsy();
+  });
+  it('a flight pad lifts the car', () => {
+    const car = step(onDealt('flight', { speed: 150, keys: GAS })).cars[0] as Car;
+    expect(car.flightTicks).toBeGreaterThan(0);
+  });
+  it('an oil pad cuts the speed in half and takes the wheel for a while', () => {
+    const car = step(onDealt('oil', { speed: 100 })).cars[0] as Car;
+    expect(car.oilTicks).toBeGreaterThan(0);
+    expect(car.speed).toBeLessThan(51);
+  });
+  it('a rocket pad stops the rival ahead within range', () => {
+    const state = onDealt('rocket', { speed: 100, keys: GAS });
+    const owner = state.cars[0] as Car;
+    const ahead = project(track, owner.piece, owner.x, owner.y).along + TILE;
+    const rival = placed(owner.piece, ahead, { slot: 1, lap: 1, keys: GAS }).cars[0] as Car;
+    const hit = step({ ...state, cars: [owner, rival] });
+    expect(hit.cars[1]?.resetTicks).toBe(30);
+    const resumed = advanceDealt(hit, 31);
+    expect(resumed.cars[1]?.lap).toBe(1);
+    expect(resumed.cars[1]?.speed).toBeGreaterThan(0);
+  });
 });
