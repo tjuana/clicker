@@ -336,3 +336,38 @@
   color: white;
   font-size: 12px;
 }
+
+/* A rocket on its way to the own car, beside the speed readout; it blinks so a glance catches it. */
+.race-incoming {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  margin-right: 8px;
+  width: 44px;
+  height: 56px;
+  padding: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  border: 1px solid #ff4b4b;
+  border-radius: 10px;
+  animation: race-incoming-blink 0.5s ease-in-out infinite alternate;
+}
+.race-incoming svg {
+  width: 100%;
+  height: 100%;
+  fill: #ff4b4b;
+}
+@keyframes race-incoming-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-incoming {
+    animation: none;
+  }
+}

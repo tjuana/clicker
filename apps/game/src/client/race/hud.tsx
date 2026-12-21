@@ -6,6 +6,7 @@ import { useClient } from '../store';
 import { strings } from '../strings';
 import { formatTicks, lapShown, placeOf, slotOfId } from './format';
 import { LEADERS } from './hud-config';
+import { isIncoming } from './incoming';
 import { useRace } from './store';
 
 /**
@@ -144,9 +145,24 @@ export function Speed() {
   const flying = Boolean(flags & FLYING);
   const effect =
     flags & RESETTING ? 'Recovery' : flags & SLIP ? 'Oil' : flags & BOOST ? 'Turbo' : null;
+  const warned = useRace((s) => isIncoming(s.shots, slot, s.model?.tick ?? 0));
   if (slot < 0) return null;
   return (
     <div className="race-speed" data-flight={flying}>
+      {warned && (
+        <span
+          className="race-incoming"
+          data-testid="hud-incoming"
+          role="img"
+          aria-label={strings.ringRace.incoming}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 1c3 3 4 6 4 10v6h-8v-6c0-4 1-7 4-10z" />
+            <path d="M8 14l-4 5v3l4-2zM16 14l4 5v3l-4-2z" />
+            <path d="M10 18h4l-2 5z" />
+          </svg>
+        </span>
+      )}
       <small>
         {effect ??
           (flying
