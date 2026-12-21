@@ -15,7 +15,8 @@ import {
   TRACKS,
   type TrackId,
 } from '@clicker/game';
-import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CanvasTexture,
   Color,
@@ -180,7 +181,18 @@ export function createLandingGear() {
 
 export function FlightPads({ id }: { id: TrackId }) {
   const seed = useClient((s) => s.snapshot?.round?.goAt ?? 0);
-  const tick = useRace((s) => layoutTick(id, s.model?.tick ?? 0));
+  // The cars are drawn behind the newest tick (the timeline's render tick), so the pads follow
+  // the picture: laid out at the newest tick, a pad would appear or vanish before the cars on
+  // screen reach it. The state changes only when the layout does, about once a second.
+  const [tick, setTick] = useState(0);
+  const shown = useRef(0);
+  useFrame(() => {
+    const t = useRace.getState().timeline?.renderTick(performance.now());
+    const next = layoutTick(id, Math.max(0, Math.floor(t ?? 0)));
+    if (next === shown.current) return;
+    shown.current = next;
+    setTick(next);
+  });
   const layout = useMemo(() => padLayout(id, seed, tick), [id, seed, tick]);
   return (
     <>
