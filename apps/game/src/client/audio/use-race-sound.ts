@@ -4,7 +4,7 @@ import { renderDelay } from '../clock-estimate';
 import { onRaceEvents, useRace } from '../race/store';
 import { useClient } from '../store';
 import { useMuted } from './mute';
-import { BELL, BONK, pickupCues } from './pickup-cues';
+import { BELL, BONK, cueWatch } from './pickup-cues';
 import { synth } from './synth';
 
 /** The slot of a public id in a race's info, or -1. */
@@ -43,7 +43,7 @@ export function useRaceSound(gas: () => boolean): void {
   useEffect(() => {
     let frame = 0;
     let pitch = 0;
-    let seen = 0;
+    const watch = cueWatch();
     let previous = performance.now();
     const loop = (): void => {
       frame = requestAnimationFrame(loop);
@@ -52,14 +52,14 @@ export function useRaceSound(gas: () => boolean): void {
       // The newest tick, not the interpolated one the scene draws: the pitch runs about a tick
       // ahead of the picture, which no ear can tell, and a frame does not sample the timeline twice.
       const car = running && slot >= 0 ? useRace.getState().model?.cars.get(slot) : undefined;
-      // A pickup taken or a rocket's hit, heard once when the flag goes on. Like the server's other
-      // answers it is put back by the render delay, so it lands with the picture.
-      const flags = car?.flags ?? 0;
-      const cues = pickupCues(seen, flags);
-      seen = flags;
+      // The own car's flags, known through the countdown as well, so a launch boost held at the
+      // green light is not heard as a pickup; the cue itself sounds only while the race runs. Like
+      // the server's other answers it is put back by the render delay, so it lands with the picture.
+      const model = useRace.getState().model;
+      const own = slot >= 0 ? model?.cars.get(slot) : undefined;
+      const cues = watch(own?.flags, running);
       if (cues !== 0) {
-        const model = useRace.getState().model;
-        const delay = model === null ? 0 : renderDelay(model.tickMs) / 1000;
+        const delay = model === null || model === undefined ? 0 : renderDelay(model.tickMs) / 1000;
         if (cues & BELL) synth.bell(delay);
         if (cues & BONK) synth.bonk(delay);
       }
