@@ -216,7 +216,8 @@ function wall(car: Car, track: Track, config: RaceConfig): boolean {
       Math.trunc((cos(car.heading) * cos(tangent) + sin(car.heading) * sin(tangent)) / ONE),
     ),
   );
-  car.speed = Math.trunc((car.speed * Math.abs(dot)) / ONE);
+  // `+ 0`: a reversing car truncating to nothing would otherwise keep a negative zero in the state.
+  car.speed = Math.trunc((car.speed * Math.abs(dot)) / ONE) + 0;
   const target = dot >= 0 ? tangent : tangent + TURN / 2;
   const diff = ((target - car.heading + TURN / 2) & (TURN - 1)) - TURN / 2;
   // Truncated, not rounded: rounding sends +2 to 1 and -2 to 0, so the nose would turn for one
