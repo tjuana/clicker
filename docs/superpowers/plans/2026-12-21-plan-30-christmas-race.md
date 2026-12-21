@@ -25,8 +25,25 @@ protocol 143, app 419.
 
 ## Part A — review fixes
 
-Appended once the independent review of `b57311e...0f3695d` has reported. Every confirmed finding
-gets a failing test first and then the fix, one commit each (`review-and-merge` §3–4).
+The independent review of `b57311e...0f3695d` (Opus, 2026-12-21) reported eight findings. Task 1
+of Part B found one more. Each confirmed finding gets a failing test first, then the fix, one
+commit each (`review-and-merge` §3–4). A finding that no test can show red is said so, with the
+reason.
+
+| # | Finding | Status | Fix |
+|---|---|---|---|
+| A1 (R1) | Ring grid places 14–15 stand on piece 11's pad, so a back-row car takes a pickup at tick 1 in every race with ≥ 15 cars. Reviewer: 200 of 200 seeds | confirmed by reviewer, to reproduce | no pickup before a car has crossed the start line (`car.lap > 0`) |
+| A2 (R2) | No test asserts a pickup on the production path (`padSeed` set). Forcing `drop` to `null` keeps all tests green. The static boost, oil and rocket tables are dead outside tests | confirmed by reviewer | tests on the `padSeed` path for all four kinds; delete the dead tables |
+| A3 (R5) | A car joining in the countdown goes to `gridSpot(maxSlot + 1)`, which after the shuffle can be taken. Reviewer: 164 of 200 seeds | confirmed by reviewer | the first place no car on the field holds |
+| A4 (R6) | `Math.ceil(4 * (s/t) ** 2)` uses `**`, which engines may approximate; oil's `Math.trunc(vx / 2)` gives `-0` | `-0` testable; `**` not on V8 | `Math.ceil((4 * s * s) / (t * t))`; `+ 0` after the halving |
+| A5 (R7) | A whole config is copied per boosted or flying car per tick | hot-path rule | build the boosted and flying configs once per tick |
+| A6 (R3) | Pickups changed meaning without a protocol bump: an old tab draws the old fixed pads | policy, not testable as behaviour | `PROTOCOL_VERSION` 8, README "now 8" |
+| A7 (Part B Task 1) | `frame.spec.ts` red on the merge: 23 calls where it asserts 21. The pads are four meshes, and an empty one issues no draw, so the count moves with the schedule | confirmed (e2e) | all pads in one instanced mesh with one atlas texture |
+| A8 (R4) | Pads are laid out at the newest tick, but cars are drawn about 4 ticks behind: a pad shows about 133 ms early | reasoned | lay out at `floor(timeline.renderTick(now))` |
+| A9 (R8) | Behaviour changed with no spec updated | process | the race specs point to the Christmas spec, which describes the arcade race |
+
+A1–A6 go to `engine` (`packages/**`, README line), and A7–A8 to `graphics` after them. A9 is done in
+the main session.
 
 ---
 
