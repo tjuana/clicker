@@ -34,4 +34,9 @@ describe('the gifts', () => {
   it('give every pickup a colour of its own', () => {
     expect(new Set(PAD_KINDS.map((kind) => GIFT_COLOURS[kind])).size).toBe(PAD_KINDS.length);
   });
+
+  it('wear the retro palette: a yellow ramp, a magenta cracker', () => {
+    expect(GIFT_COLOURS.ramp).toBe('#ffd84a');
+    expect(GIFT_COLOURS.cracker).toBe('#ff4fd8');
+  });
 });

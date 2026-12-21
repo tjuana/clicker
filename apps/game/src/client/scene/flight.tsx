@@ -37,6 +37,7 @@ import {
 import { useRace } from '../race/store';
 import type { Sample } from '../race/timeline';
 import { useClient } from '../store';
+import { GIFT_COLOURS } from './gift-spots';
 import { Gifts } from './gifts';
 import { carYaw } from './race-cars';
 import { CAR, ROAD_Y } from './race-look';
@@ -205,32 +206,90 @@ const padTracks = new Map<TrackId, ReturnType<typeof buildTrack>>();
 
 const CELL_WIDTH = 256;
 const CELL_HEIGHT = 320;
-const PAD_COLOR = {
-  flight: '#62edff',
-  boost: '#b2ff50',
-  oil: '#ffb039',
-  rocket: '#ff6350',
-  ramp: '#ffd84a',
-  cracker: '#ff5fd2',
-};
-const PAD_TEXT = { boost: 'TURBO', oil: 'OIL', rocket: 'HIT', ramp: 'JUMP', cracker: 'BANG' };
+const PAD_TEXT = { boost: 'TURBO', oil: 'OIL', rocket: 'HIT', ramp: 'JUMP', cracker: 'POP' };
+
+/** A star of `points` tips, filled; the cracker's mark. */
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, outer: number, inner: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? inner : outer;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The ramp: a wedge seen from behind, the top of the cell being the way the car drives. Stripes
+ * crowd together towards the far edge as they do in perspective, so it reads as a slope rising
+ * ahead, not as a flat sign.
+ */
+function wedge(ctx: CanvasRenderingContext2D) {
+  const near = 238;
+  const far = 106;
+  const halfNear = 100;
+  const halfFar = 52;
+  ctx.save();
+  // The glow would smear the dark stripes into their neighbours.
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.moveTo(128 - halfNear, near);
+  ctx.lineTo(128 + halfNear, near);
+  ctx.lineTo(128 + halfFar, far);
+  ctx.lineTo(128 - halfFar, far);
+  ctx.closePath();
+  ctx.clip();
+  // Stripe k starts at depth d(k) = 1 - r^k of the wedge: each is r times the one before it.
+  const ratio = 0.78;
+  const span = near - far;
+  const norm = 1 - ratio ** 7;
+  for (let k = 0; k < 7; k++) {
+    const y0 = near - (span * (1 - ratio ** k)) / norm;
+    const y1 = near - (span * (1 - ratio ** (k + 1))) / norm;
+    ctx.fillStyle = k % 2 ? '#1b2330' : GIFT_COLOURS.ramp;
+    ctx.fillRect(0, y1, CELL_WIDTH, y0 - y1 + 1);
+  }
+  ctx.restore();
+}
 
 function drawPad(ctx: CanvasRenderingContext2D, kind: PadKind) {
   ctx.fillStyle = '#113847';
   ctx.fillRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
-  ctx.strokeStyle = PAD_COLOR[kind];
+  ctx.strokeStyle = GIFT_COLOURS[kind];
   ctx.lineWidth = 7;
   ctx.strokeRect(5, 5, 246, 310);
   ctx.lineWidth = 18;
   ctx.shadowColor = ctx.strokeStyle;
   ctx.shadowBlur = 17;
+  if (kind === 'ramp') {
+    wedge(ctx);
+    ctx.lineWidth = 14;
+    // The double chevron past the far end of the wedge, the word below its near end.
+    for (const y of [44, 78]) {
+      ctx.beginPath();
+      ctx.moveTo(60, y + 20);
+      ctx.lineTo(128, y - 16);
+      ctx.lineTo(196, y + 20);
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.font = 'bold 50px sans-serif';
+    ctx.fillText(PAD_TEXT.ramp, 128, 293);
+    return;
+  }
+  if (kind === 'cracker') {
+    ctx.fillStyle = ctx.strokeStyle;
+    star(ctx, 128, 92, 62, 26);
+  }
   if (kind !== 'flight') {
     ctx.textAlign = 'center';
     ctx.fillStyle = ctx.strokeStyle;
     ctx.font = 'bold 55px sans-serif';
     ctx.fillText(PAD_TEXT[kind], 128, 210);
   }
-  for (const y of kind === 'flight' ? [72, 160, 248] : [85]) {
+  for (const y of kind === 'flight' ? [72, 160, 248] : kind === 'cracker' ? [] : [85]) {
     ctx.beginPath();
     ctx.moveTo(35, y + 23);
     ctx.lineTo(128, y - 22);
