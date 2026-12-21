@@ -121,7 +121,7 @@ export function driveClassic(car: Car, track: Track, config: RaceConfig): number
     !(car.keys & LEFT && car.keys & RIGHT)
   ) {
     // At full throttle a sustained turn still scrubs speed.
-    car.speed -= Math.ceil(4 * (car.speed / config.topSpeed) ** 2);
+    car.speed -= Math.ceil((4 * car.speed * car.speed) / (config.topSpeed * config.topSpeed));
   }
   steer(car, config);
   car.x += Math.trunc((car.speed * cos(car.heading)) / ONE);
