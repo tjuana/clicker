@@ -22,6 +22,7 @@ import {
   ConeGeometry,
   DoubleSide,
   Float32BufferAttribute,
+  InstancedBufferAttribute,
   InstancedMesh,
   LatheGeometry,
   Matrix4,
@@ -183,53 +184,62 @@ export function FlightPads({ id }: { id: TrackId }) {
   const layout = useMemo(() => padLayout(id, seed, tick), [id, seed, tick]);
   return (
     <>
-      {PAD_KINDS.map((kind) => (
-        <PadSet key={kind} id={id} kind={kind} layout={layout[kind]} />
-      ))}
+      <PadSet id={id} layout={layout} />
       <Gifts id={id} layout={layout} />
     </>
   );
 }
 const padTracks = new Map<TrackId, ReturnType<typeof buildTrack>>();
-function PadSet({
-  id,
-  kind,
-  layout,
-}: {
-  id: TrackId;
-  kind: PadKind;
-  layout: Record<number, number>;
-}) {
+
+const CELL_WIDTH = 256;
+const CELL_HEIGHT = 320;
+const PAD_COLOR = { flight: '#62edff', boost: '#b2ff50', oil: '#ffb039', rocket: '#ff6350' };
+const PAD_TEXT = { boost: 'TURBO', oil: 'OIL', rocket: 'HIT' };
+
+function drawPad(ctx: CanvasRenderingContext2D, kind: PadKind) {
+  ctx.fillStyle = '#113847';
+  ctx.fillRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
+  ctx.strokeStyle = PAD_COLOR[kind];
+  ctx.lineWidth = 7;
+  ctx.strokeRect(5, 5, 246, 310);
+  ctx.lineWidth = 18;
+  ctx.shadowColor = ctx.strokeStyle;
+  ctx.shadowBlur = 17;
+  if (kind !== 'flight') {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.font = 'bold 55px sans-serif';
+    ctx.fillText(PAD_TEXT[kind], 128, 210);
+  }
+  for (const y of kind === 'flight' ? [72, 160, 248] : [85]) {
+    ctx.beginPath();
+    ctx.moveTo(35, y + 23);
+    ctx.lineTo(128, y - 22);
+    ctx.lineTo(221, y + 23);
+    ctx.stroke();
+  }
+}
+
+// All pads are one InstancedMesh with one atlas texture. three issues no draw call for an
+// instanced mesh whose count is 0, so one mesh per kind made a frame's draw calls follow the
+// pad schedule; one mesh is always exactly one draw (the schedule never hides every pad).
+function PadSet({ id, layout }: { id: TrackId; layout: Record<PadKind, Record<number, number>> }) {
   const pads = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 320;
+    canvas.width = CELL_WIDTH * PAD_KINDS.length;
+    canvas.height = CELL_HEIGHT;
     const ctx = canvas.getContext('2d');
     const data = TRACKS[id];
     if (!ctx || !data) return null;
-    ctx.fillStyle = '#113847';
-    ctx.fillRect(0, 0, 256, 320);
-    ctx.strokeStyle = { flight: '#62edff', boost: '#b2ff50', oil: '#ffb039', rocket: '#ff6350' }[
-      kind
-    ];
-    ctx.lineWidth = 7;
-    ctx.strokeRect(5, 5, 246, 310);
-    ctx.lineWidth = 18;
-    ctx.shadowColor = ctx.strokeStyle;
-    ctx.shadowBlur = 17;
-    if (kind !== 'flight') {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.font = 'bold 55px sans-serif';
-      ctx.fillText({ boost: 'TURBO', oil: 'OIL', rocket: 'HIT' }[kind], 128, 210);
-    }
-    for (const y of kind === 'flight' ? [72, 160, 248] : [85]) {
+    PAD_KINDS.forEach((kind, k) => {
+      ctx.save();
+      ctx.translate(CELL_WIDTH * k, 0);
       ctx.beginPath();
-      ctx.moveTo(35, y + 23);
-      ctx.lineTo(128, y - 22);
-      ctx.lineTo(221, y + 23);
-      ctx.stroke();
-    }
+      ctx.rect(0, 0, CELL_WIDTH, CELL_HEIGHT);
+      ctx.clip();
+      drawPad(ctx, kind);
+      ctx.restore();
+    });
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
@@ -240,30 +250,45 @@ function PadSet({
       (2 * PAD_HALF_WIDTH) / TILE,
       (2 * PAD_HALF_LENGTH) / TILE,
     ).rotateX(-Math.PI / 2);
-    const mesh = new InstancedMesh(
-      geometry,
-      new MeshBasicMaterial({ map, side: DoubleSide }),
-      track.pieces.length,
+    geometry.setAttribute(
+      'padKind',
+      new InstancedBufferAttribute(new Float32Array(track.pieces.length), 1),
     );
+    const material = new MeshBasicMaterial({ map, side: DoubleSide });
+    // Pick the atlas cell per instance; the small inset keeps mipmaps from bleeding a neighbour.
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float padKind;')
+        .replace(
+          '#include <uv_vertex>',
+          `#include <uv_vertex>\nvMapUv.x = (padKind + 0.02 + 0.96 * vMapUv.x) / ${PAD_KINDS.length}.0;`,
+        );
+    };
+    const mesh = new InstancedMesh(geometry, material, track.pieces.length);
     mesh.frustumCulled = false;
     mesh.count = 0;
     return mesh;
-  }, [id, kind]);
+  }, [id]);
   useEffect(() => {
     const track = padTracks.get(id);
     if (!pads || !track) return;
-    const entries = Object.entries(layout);
+    const kinds = pads.geometry.getAttribute('padKind') as InstancedBufferAttribute;
     const pose = new Object3D();
-    entries.forEach(([piece, lateral], i) => {
-      const index = Number(piece);
-      const at = point(track, index, (track.pieces[index]?.length ?? 0) / 2, lateral);
-      pose.position.set(at.x / TILE, ROAD_Y + 0.002, at.y / TILE);
-      pose.rotation.y = carYaw(at.heading) + Math.PI;
-      pose.updateMatrix();
-      pads.setMatrixAt(i, pose.matrix);
+    let i = 0;
+    PAD_KINDS.forEach((kind, k) => {
+      for (const [piece, lateral] of Object.entries(layout[kind])) {
+        const index = Number(piece);
+        const at = point(track, index, (track.pieces[index]?.length ?? 0) / 2, lateral);
+        pose.position.set(at.x / TILE, ROAD_Y + 0.002, at.y / TILE);
+        pose.rotation.y = carYaw(at.heading) + Math.PI;
+        pose.updateMatrix();
+        pads.setMatrixAt(i, pose.matrix);
+        kinds.setX(i++, k);
+      }
     });
-    pads.count = entries.length;
+    pads.count = i;
     pads.instanceMatrix.needsUpdate = true;
+    kinds.needsUpdate = true;
   }, [id, pads, layout]);
   useEffect(
     () => () => {
