@@ -47,6 +47,17 @@ function shot(drop: Drop, rival: Partial<Car>, config: RaceConfig): RaceState {
 }
 
 describe.each([ARCADE, ARCADE_GRIP])('immunity ($handling)', (config) => {
+  it('a rocket misses a car on its last move in the air, and hits it a move later', () => {
+    const drop = deal('rocket');
+    for (const [jumpTicks, hit] of [
+      [1, false],
+      [0, true],
+    ] as const) {
+      const state = shot(drop, { jumpTicks }, config);
+      expect(step(state, config).state.cars[1]?.resetTicks === RESET).toBe(hit);
+    }
+  });
+
   it('oil protects a car through the 80th tick after it, and not the 81st', () => {
     const { a, b } = pair('oil', 'rocket', BONUS.spinTicks + BONUS.immuneTicks);
     const spun = me(step(onPad(a, config, { speed: 100 }), config).state);

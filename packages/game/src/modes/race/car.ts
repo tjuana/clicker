@@ -144,6 +144,23 @@ export function driveClassic(car: Car, track: Track, config: RaceConfig): number
   return moved.crossed + settled.crossed;
 }
 
+/**
+ * One move of a car in the air after a ramp: no keys, no acceleration, no drag and no grass, just
+ * `speed` along the nose with the same truncation as `driveClassic`. The walk and the wall still
+ * apply, so a wall may turn the nose and cost speed. The same for both handlings: the caller keeps
+ * the grip velocity in line with the result. Returns the start-line crossings, as `drive` does.
+ */
+export function driveAir(car: Car, track: Track, config: RaceConfig): number {
+  car.x += Math.trunc((car.speed * cos(car.heading)) / ONE);
+  car.y += Math.trunc((car.speed * sin(car.heading)) / ONE);
+  const moved = walk(track, car.piece, car.x, car.y);
+  car.piece = moved.piece;
+  if (!wall(car, track, config)) return moved.crossed;
+  const settled = walk(track, car.piece, car.x, car.y);
+  car.piece = settled.piece;
+  return moved.crossed + settled.crossed;
+}
+
 /** The deeper of the capsule's two ends against the wall, or null when clear; classic and grip both walls start here. */
 export function contact(
   car: Car,

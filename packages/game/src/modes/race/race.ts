@@ -2,10 +2,11 @@ import { randomBelow } from '../cycles/random';
 import { binCars } from './bins';
 import { decide } from './bot';
 import { bump } from './bump';
-import { type Car, onField } from './car';
+import { type Car, driveAir, onField } from './car';
 import type { RaceConfig } from './config';
 import { drive } from './drive';
 import { BONUS, FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
+import { setSpeed } from './grip';
 import type { RaceChanges, RaceResultRow, RaceState } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
@@ -259,10 +260,13 @@ export function stepRace(
   // Whether each car began its move out of control or in the air: such a car collects nothing on
   // that move, even though the occupancy latch still follows it.
   const blind = new Uint8Array(live.length);
+  // Cars that began the move in the air: their jump counts down after this tick's resolution.
+  const jumping = new Uint8Array(live.length);
   const reset = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
     blind[i] = car.resetTicks || car.oilTicks || car.flightTicks || car.jumpTicks ? 1 : 0;
+    jumping[i] = car.jumpTicks ? 1 : 0;
     if (car.resetTicks) {
       car.resetTicks--;
       if (!car.resetTicks) {
@@ -278,8 +282,14 @@ export function stepRace(
     }
     const boosted = !!car.boostTicks;
     if (boosted) car.boostTicks = (car.boostTicks ?? 1) - 1;
-    const tuning = boosted ? boostedConfig : car.flightTicks ? flyingConfig : config;
-    crossings[i] = drive(car, track, tuning);
+    if (car.jumpTicks) {
+      crossings[i] = driveAir(car, track, config);
+      // Under grip the velocity follows the nose, so landing resumes along the landing heading.
+      if (config.handling === 'grip') setSpeed(car, car.speed, config);
+    } else {
+      const tuning = boosted ? boostedConfig : car.flightTicks ? flyingConfig : config;
+      crossings[i] = drive(car, track, tuning);
+    }
     car.keys = keys;
   }
 
@@ -344,6 +354,12 @@ export function stepRace(
           car.vx = Math.trunc(car.vx / 2) + 0;
           car.vy = Math.trunc(car.vy / 2) + 0;
         }
+        if (kind === 'ramp') {
+          car.jumpTicks = BONUS.jumpTicks;
+          car.steer = car.turn = 0;
+          // The slide is dropped at take-off: all the velocity is along the nose.
+          if (config.handling === 'grip') setSpeed(car, car.speed, config);
+        }
         if (kind === 'rocket') shots.push(car);
         break;
       }
@@ -369,6 +385,12 @@ export function stepRace(
       target.resetTicks = reset;
       target.immuneUntil = tick + reset + BONUS.immuneTicks;
     }
+  }
+
+  // After the rockets: a car's last move in the air still dodges one. A jump granted this tick
+  // is not counted down, so it lasts exactly its moves.
+  for (let i = 0; i < live.length; i += 1) {
+    if (jumping[i]) (live[i] as Car).jumpTicks = ((live[i] as Car).jumpTicks ?? 1) - 1;
   }
 
   const changes: RaceChanges = {

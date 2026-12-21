@@ -150,8 +150,8 @@ function pass(cars: Car[], bounds: Bounds, config: RaceConfig): number {
 export function bump(cars: Car[], bounds: Bounds, config: RaceConfig): number {
   for (const car of cars) car.touch = 0;
   const grounded =
-    config.arcade && cars.some((car) => car.flightTicks || car.resetTicks)
-      ? cars.filter((car) => !car.flightTicks && !car.resetTicks)
+    config.arcade && cars.some((car) => car.flightTicks || car.resetTicks || car.jumpTicks)
+      ? cars.filter((car) => !car.flightTicks && !car.resetTicks && !car.jumpTicks)
       : cars;
   return pass(grounded, bounds, config) + pass(grounded, bounds, config);
 }
