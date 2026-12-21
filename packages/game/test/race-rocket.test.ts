@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { carFlags } from '../src/modes/race';
 import type { Car } from '../src/modes/race/car';
 import type { RaceConfig } from '../src/modes/race/config';
-import { BONUS, FLYING, pickup } from '../src/modes/race/flight';
+import { BONUS, pickup } from '../src/modes/race/flight';
 import { stepRace } from '../src/modes/race/race';
 import { newCar, type RaceState } from '../src/modes/race/state';
 import { point, project } from '../src/modes/race/track';
