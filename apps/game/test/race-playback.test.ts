@@ -31,6 +31,40 @@ describe('the playback queue', () => {
   });
 });
 
+describe('a backlog after the scene stopped drawing', () => {
+  const burst = (): Event => ({ type: 'burst', kind: 'cracker', slot: 1, x: 0, y: 0, victims: [] });
+  const shot = (due: number): Event => ({
+    type: 'shot',
+    kind: 'rocket',
+    from: 1,
+    to: 2,
+    x: 0,
+    y: 0,
+    at: due - 12,
+    due,
+  });
+
+  it('drops the events too old to matter instead of playing them all at once', () => {
+    const q = createPlayback();
+    q.push([burst(), bump(1), shot(22)], 10);
+    q.push([burst()], 400);
+    expect(q.due(1200)).toEqual([]);
+  });
+
+  it('still returns a shot that is in flight and a burst that has only just happened', () => {
+    const q = createPlayback();
+    q.push([shot(112), burst()], 100);
+    expect(q.due(105)).toEqual([shot(112), burst()]);
+  });
+
+  it('keeps a stalled backlog from blocking what comes next', () => {
+    const q = createPlayback();
+    q.push([burst()], 10);
+    q.push([burst()], 1000);
+    expect(q.due(1002)).toEqual([burst()]);
+  });
+});
+
 const fullMsg = (track: 'ring' | 'temple', tick: number): RaceFullMessage => ({
   v: PROTOCOL_VERSION,
   type: 'full',
@@ -91,7 +125,7 @@ describe('the shared queue and the race store', () => {
     feedRace(fullMsg('ring', 5), 1000);
     feedRace(deltaMsg(6, [bump(0)]), 1050);
     feedRace(fullMsg('ring', 6), 1060);
-    expect(playback.due(100)).toEqual([bump(0)]);
+    expect(playback.due(10)).toEqual([bump(0)]);
   });
 
   it('is emptied when the race is cleared', () => {

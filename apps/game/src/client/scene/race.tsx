@@ -102,7 +102,14 @@ export function Racers() {
     if (car === undefined) return;
 
     const camera = state.camera;
-    chasePlace(car.x / TILE, car.y / TILE, (car.heading / TURN) * 2 * Math.PI, stand, target);
+    chasePlace(
+      car.x / TILE,
+      car.y / TILE,
+      (car.heading / TURN) * 2 * Math.PI,
+      stand,
+      target,
+      (gear.jump[car.slot] ?? 0) * CHASE.jumpRise,
+    );
     if (!engaged.current) {
       // The first sight of a car: start behind it rather than fly in from the overview.
       engaged.current = true;

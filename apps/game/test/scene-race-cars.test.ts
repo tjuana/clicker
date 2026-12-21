@@ -145,4 +145,12 @@ describe('the chase camera place', () => {
     expect(stand.y).toBe(CHASE.above);
     expect(look.z).toBeCloseTo(6 + CHASE.ahead, 6);
   });
+
+  it('stands higher by the rise it is given', () => {
+    const stand = new Vector3();
+    const look = new Vector3();
+    chasePlace(5, 6, 0, stand, look, 0.1);
+    expect(stand.y).toBeCloseTo(CHASE.above + 0.1, 9);
+    expect(look.y).toBe(CHASE.lookHeight);
+  });
 });

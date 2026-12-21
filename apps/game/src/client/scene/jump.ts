@@ -32,6 +32,9 @@ export function createJumpPhases() {
         start[slot] = Number.NaN;
         return -1;
       }
+      // The timeline's tick is -Infinity until the first delta: there is no picture yet, so the jump
+      // has not begun, and storing that as its start would make every later progress NaN or flat.
+      if (!Number.isFinite(tick)) return 0;
       // A clock that went back is another race's: its jump has begun now.
       if (Number.isNaN(start[slot] as number) || tick < (start[slot] as number)) start[slot] = tick;
       return Math.min(1, (tick - (start[slot] as number)) / BONUS.jumpTicks);

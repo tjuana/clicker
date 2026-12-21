@@ -128,16 +128,20 @@ export function poseCars(
   for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
 }
 
-/** Where the chase camera wants to stand and what it looks at, for a car at (x, z) heading `angle`. */
+/**
+ * Where the chase camera wants to stand and what it looks at, for a car at (x, z) heading `angle`.
+ * `rise` lifts the stand, in tiles: a jumping car's share of its height.
+ */
 export function chasePlace(
   x: number,
   z: number,
   angle: number,
   stand: Vector3,
   look: Vector3,
+  rise = 0,
 ): void {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  stand.set(x - c * CHASE.behind, CHASE.above, z - s * CHASE.behind);
+  stand.set(x - c * CHASE.behind, CHASE.above + rise, z - s * CHASE.behind);
   look.set(x + c * CHASE.ahead, CHASE.lookHeight, z + s * CHASE.ahead);
 }

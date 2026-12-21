@@ -1,4 +1,4 @@
-import { BONUS, JUMPING, ON_GRASS, TILE } from '@clicker/game';
+import { BONUS, FLYING, JUMPING, ON_GRASS } from '@clicker/game';
 import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Sample, SampledCar } from '../src/client/race/timeline';
@@ -6,7 +6,7 @@ import { createJumpPhases, jumpArc, jumpPitch } from '../src/client/scene/jump';
 import { createLandingGear } from '../src/client/scene/landing-gear';
 import { poseCars } from '../src/client/scene/race-cars';
 import { createRaceEffects } from '../src/client/scene/race-effects';
-import { CAR, DUST, JUMP, ROAD_Y } from '../src/client/scene/race-look';
+import { CAR, CHASE, DUST, JUMP, ROAD_Y } from '../src/client/scene/race-look';
 
 const car = (slot: number, over: Partial<SampledCar> = {}): SampledCar => ({
   slot,
@@ -22,11 +22,11 @@ const car = (slot: number, over: Partial<SampledCar> = {}): SampledCar => ({
 const sample = (...cars: SampledCar[]): Sample => ({ alpha: 1, count: cars.length, cars });
 
 describe('the arc and the pitch of a jump', () => {
-  it('lift is nothing at both ends and the spec’s 1,536 units at the middle', () => {
+  it('lift is nothing at both ends and the peak at the middle, below the chase camera', () => {
     expect(jumpArc(0)).toBe(0);
     expect(jumpArc(1)).toBe(0);
-    expect(jumpArc(0.5) * JUMP.peak).toBeCloseTo(1536 / TILE, 9);
-    expect(JUMP.peak).toBeCloseTo(0.375, 9);
+    expect(jumpArc(0.5) * JUMP.peak).toBeCloseTo(JUMP.peak, 9);
+    expect(CAR.rideHeight + JUMP.peak).toBeLessThan(CHASE.above);
   });
 
   it('pitches the nose up early, down late, and level at the ends and at the top', () => {
@@ -76,6 +76,29 @@ describe('the phase of a jump', () => {
   });
 });
 
+describe('a jump seen before the clock has started', () => {
+  it('has no progress yet and does not remember the unstarted clock as its start', () => {
+    const phases = createJumpPhases();
+    expect(phases.progress(0, true, Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(phases.progress(0, true, 100)).toBe(0);
+    expect(phases.progress(0, true, 100 + BONUS.jumpTicks / 2)).toBeCloseTo(0.5, 9);
+  });
+
+  it('draws no NaN, and the arc still rises once the clock runs', () => {
+    const gear = createLandingGear();
+    const s = sample(car(0, { flags: JUMPING }));
+    gear.update(s, 1 / 60, Number.NEGATIVE_INFINITY);
+    const m = new Matrix4();
+    gear.wheels.getMatrixAt(0, m);
+    expect(m.elements.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(gear.pitch[0])).toBe(true);
+    gear.update(s, 1 / 60, 100);
+    gear.update(s, 1 / 60, 100 + BONUS.jumpTicks / 2);
+    expect(gear.lift[0] ?? 0).toBeGreaterThan(0.5);
+    gear.dispose();
+  });
+});
+
 const translation = (m: Matrix4) => new Vector3().setFromMatrixPosition(m);
 
 describe('the landing gear in a jump', () => {
@@ -88,7 +111,7 @@ describe('the landing gear in a jump', () => {
     expect(gear.pitch[0] ?? 1).toBeCloseTo(0, 5);
     const m = new Matrix4();
     gear.wheels.getMatrixAt(0, m);
-    // A wheel's centre sits one tyre radius above the ground under the car, which is 0.375 up.
+    // A wheel's centre sits one tyre radius above the ground under the car, which is the peak up.
     expect(translation(m).y).toBeCloseTo(ROAD_Y + JUMP.peak + 0.028, 3);
     gear.jets.getMatrixAt(0, m);
     expect(m.elements[0]).toBeCloseTo(0, 6); // scaled to nothing
@@ -116,6 +139,18 @@ describe('the landing gear in a jump', () => {
     gear.update(sample(car(0)), 1 / 60, 111);
     expect(gear.lift[0]).toBe(0);
     expect(gear.pitch[0]).toBe(0);
+    gear.dispose();
+  });
+});
+
+describe('the landing gear’s jump height', () => {
+  it('is the jump alone: nothing in flight, the peak at the top of a jump', () => {
+    const gear = createLandingGear();
+    gear.update(sample(car(0, { flags: FLYING })), 1 / 60, 100);
+    expect(gear.jump[0]).toBe(0);
+    gear.update(sample(car(1, { flags: JUMPING })), 1 / 60, 100);
+    gear.update(sample(car(1, { flags: JUMPING })), 1 / 60, 100 + BONUS.jumpTicks / 2);
+    expect(gear.jump[1] ?? 0).toBeCloseTo(JUMP.peak, 6);
     gear.dispose();
   });
 });
