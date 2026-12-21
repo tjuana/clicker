@@ -7,7 +7,7 @@ import type { CarInfo } from '../race/model';
 import { useRace } from '../race/store';
 import { useClient } from '../store';
 import { useDriverLabels } from './driver-labels';
-import { createLandingGear } from './flight';
+import { createLandingGear } from './landing-gear';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
 import { createRaceEffects } from './race-effects';
@@ -78,8 +78,8 @@ export function Racers() {
     const { model, timeline } = useRace.getState();
     const sample = timeline?.sample(performance.now()) ?? null;
     if (model === null || sample === null) return;
-    gear.update(sample, delta);
-    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid);
+    gear.update(sample, delta, timeline?.renderTick(performance.now()) ?? 0);
+    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid, gear.pitch);
     if (sample.count === 0) return;
 
     const you = useClient.getState().you;

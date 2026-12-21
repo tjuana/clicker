@@ -1,3 +1,4 @@
+import { TILE } from '@clicker/game';
 import {
   AdditiveBlending,
   type Blending,
@@ -114,6 +115,18 @@ export const CAR = {
   bodyMaterial: 'red',
   /** Instances per mesh: the room seats twenty and a slot beyond this is not drawn. */
   capacity: 20,
+};
+
+/**
+ * The ramp's jump. The peak is the spec's 1,536 rules units in tiles; the pitch is in radians,
+ * nose up positive: up early, down late, level at take-off, at the top and on landing.
+ */
+export const JUMP = {
+  peak: 1536 / TILE,
+  pitchUp: 0.25,
+  pitchDown: 0.2,
+  /** Puffs raised under the car when it lands: the spec's six ticks of dust at a hard landing's rate. */
+  landingPuffs: 10,
 };
 
 /**
