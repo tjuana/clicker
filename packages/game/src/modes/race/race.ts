@@ -291,9 +291,10 @@ export function stepRace(
         if (kind === 'oil') {
           car.boostTicks = 0;
           car.oilTicks = Math.round(BONUS.oilSeconds * hz);
-          car.speed = Math.trunc(car.speed / 2);
-          car.vx = Math.trunc(car.vx / 2);
-          car.vy = Math.trunc(car.vy / 2);
+          // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
+          car.speed = Math.trunc(car.speed / 2) + 0;
+          car.vx = Math.trunc(car.vx / 2) + 0;
+          car.vy = Math.trunc(car.vy / 2) + 0;
         }
         if (kind === 'rocket') shots.push(car);
         break;

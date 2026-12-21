@@ -615,6 +615,17 @@ describe('the pickups the server actually deals', () => {
     expect(car.oilTicks).toBeGreaterThan(0);
     expect(car.speed).toBeLessThan(51);
   });
+  it('oil leaves no negative zero in a car that was nearly still', () => {
+    for (const config of [ARCADE, ARCADE_GRIP]) {
+      const state = onDealt('oil', { speed: -1, vx: -1, vy: -1 });
+      const car = stepRace(state, track, config).state.cars[0] as Car;
+      expect([car.speed, car.vx, car.vy].map((v) => Object.is(v, -0))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    }
+  });
   it('a rocket pad stops the rival ahead within range', () => {
     const state = onDealt('rocket', { speed: 100, keys: GAS });
     const owner = state.cars[0] as Car;
