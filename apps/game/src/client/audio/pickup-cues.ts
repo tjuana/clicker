@@ -76,3 +76,17 @@ export function cueWatch(): (
     return cues;
   };
 }
+
+/**
+ * `heard` with this tick's event cues added, unless the tab is hidden. A hidden tab runs no frames
+ * to play and clear them while deltas keep arriving, so what it gathered would sound on return,
+ * long after the thing happened.
+ */
+export function gatherCues(
+  heard: number,
+  hidden: boolean,
+  events: RaceDeltaMessage['events'],
+  own: number,
+): number {
+  return hidden ? 0 : heard | eventCues(events, own);
+}

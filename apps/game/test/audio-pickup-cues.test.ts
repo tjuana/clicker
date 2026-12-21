@@ -5,6 +5,7 @@ import {
   BONK,
   cueWatch,
   eventCues,
+  gatherCues,
   POP,
   pickupCues,
   resolveCues,
@@ -104,5 +105,23 @@ describe('the cues of the pickups of plan 31', () => {
     expect(watch(0, true)).toBe(THUD);
     expect(watch(JUMPING, true, 0)).toBe(0);
     expect(watch(0, true, SKID)).toBe(SKID);
+  });
+});
+
+describe('cues gathered while the tab is hidden', () => {
+  const OWN = 3;
+  const pop: Parameters<typeof eventCues>[0] = [
+    { type: 'burst', kind: 'cracker', slot: OWN, x: 0, y: 0, victims: [1] },
+  ];
+
+  it('are not kept, so nothing from long ago plays on return', () => {
+    let heard = gatherCues(0, true, pop, OWN);
+    expect(heard).toBe(0);
+    heard = gatherCues(heard, true, pop, OWN);
+    expect(heard).toBe(0);
+  });
+
+  it('are kept while the tab is shown', () => {
+    expect(gatherCues(SKID, false, pop, OWN)).toBe(SKID | POP);
   });
 });

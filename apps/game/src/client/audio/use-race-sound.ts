@@ -4,7 +4,7 @@ import { renderDelay } from '../clock-estimate';
 import { onRaceEvents, useRace } from '../race/store';
 import { useClient } from '../store';
 import { useMuted } from './mute';
-import { BELL, BONK, cueWatch, eventCues, POP, SKID, THUD, WHISTLE, ZIP } from './pickup-cues';
+import { BELL, BONK, cueWatch, gatherCues, POP, SKID, THUD, WHISTLE, ZIP } from './pickup-cues';
 import { synth } from './synth';
 
 /** The slot of a public id in a race's info, or -1. */
@@ -96,6 +96,8 @@ export function useRaceSound(gas: () => boolean): void {
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {
       if (document.visibilityState === 'hidden') synth.engineOff();
+      // What was heard before the tab hid, or while it was away, is old news on either edge.
+      heard.current = 0;
     };
     frame = requestAnimationFrame(loop);
     document.addEventListener('visibilitychange', onHidden);
@@ -113,7 +115,7 @@ export function useRaceSound(gas: () => boolean): void {
         if (model === null) return;
         const own = slotOf(useClient.getState().you);
         const delay = renderDelay(model.tickMs) / 1000;
-        heard.current |= eventCues(events, own);
+        heard.current = gatherCues(heard.current, document.hidden, events, own);
         for (const event of events) {
           if (!('slot' in event) || event.slot !== own) continue;
           // The crossing that ends the race reports lap `laps + 1`; the chord answers that one.
