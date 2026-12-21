@@ -411,7 +411,18 @@ export function createSynth(): Synth {
           [5.4, 0.25],
         ] as const) {
           const pitch = 1568 * ratio;
-          tone(ctx, master, 'sine', pitch, pitch, 0.01, at + strike, dur, LEVEL.bell * share, 0.002);
+          tone(
+            ctx,
+            master,
+            'sine',
+            pitch,
+            pitch,
+            0.01,
+            at + strike,
+            dur,
+            LEVEL.bell * share,
+            0.002,
+          );
         }
       }
     },
