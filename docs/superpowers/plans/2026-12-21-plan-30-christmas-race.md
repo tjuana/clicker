@@ -696,3 +696,33 @@ about ten minutes, by ear and by eye.
   then `pnpm test` on the merge.
 - [ ] Push to `main` only on the owner's go, never on the day of the retro or during play: a deploy
   restarts every room. After the deploy, open production and race once with bots.
+
+---
+
+## Progress — where reality changed the plan (2026-12-21)
+
+- **Task 1.** The baseline was red: `frame.spec.ts` read 23 calls against 21, because Codex's pads were four
+  meshes. That became finding A7. Baseline frame cost, race with 20 players: GPU median 1.57 ms at
+  dpr 1 and 2.12 ms at dpr 2, CPU 0.3–0.4 ms.
+- **Task 2.** The pure placement went into its own `scene/gift-spots.ts`: the tests' tsconfig has no JSX,
+  so a test cannot import `gifts.tsx`. Biome rejected a `forEach` that returned a value, so it is a `for` loop.
+- **Task 3.** Rehearsal screenshots lost the flakes against the Temple's pale sky, so `SNOW.size` went
+  from 0.01 to 0.02.
+- **Task 4.** The bell and bonk landed in their own commit only after a history split: a parallel
+  `engine` agent's broad `git add` had swept them into its A2 commit. The rebuilt tree was checked
+  byte for byte against the original. Lesson: two implementers in one worktree share one index.
+- **Task 5.** 24 calls exactly, at 4 and at 20 cars, green in two runs after a Mac sleep broke the
+  first one. GPU at dpr 2 read 2.72 and 2.45 ms after, and 2.57 ms with the snow switched off. So the
+  snow costs nothing measurable, and the gap to 2.12 ms is within run-to-run spread on this
+  machine. Recorded as is, not tuned blind.
+- **Part C.** The room link is the lobby's invite field; the address bar stays `/`. Results:
+  - `bots` run (host + 19 bots): 20 rows; flight, boost, oil and hit all seen; delta gap p99
+    38 ms, max 248 ms; no gap over 1 s; no console errors.
+  - `players` run (host + 17 WebSocket players + 2 bots): 18 online, 20 rows; every pickup seen;
+    p99 41 ms, max 257 ms; no errors.
+  - The results table needs a scroll for rows 19–20 at 760 px high, and it scrolls.
+  - `race.spec.ts` passes locally, 3 of 3, in 33 s.
+- **Known, not fixed here:**
+  - A 21st player gets `room_full` but sees a one-player lobby above the error. This is older than
+    this plan.
+  - A player who joined mid-race once read 0:03.6 on the race clock while the host read 0:08.2.
