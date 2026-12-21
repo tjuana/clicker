@@ -702,7 +702,9 @@ describe('the pickups the server actually deals', () => {
     const owner = state.cars[0] as Car;
     const ahead = project(track, owner.piece, owner.x, owner.y).along + TILE;
     const rival = placed(owner.piece, ahead, { slot: 1, lap: 1, keys: GAS }).cars[0] as Car;
-    const hit = step({ ...state, cars: [owner, rival] });
+    const launched = step({ ...state, cars: [owner, rival] });
+    expect(launched.cars[1]?.resetTicks ?? 0).toBe(0);
+    const hit = advanceDealt(launched, BONUS.rocketTicks);
     expect(hit.cars[1]?.resetTicks).toBe(30);
     const resumed = advanceDealt(hit, 31);
     expect(resumed.cars[1]?.lap).toBe(1);

@@ -7,7 +7,7 @@ import type { RaceConfig } from './config';
 import { drive } from './drive';
 import { BONUS, FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
 import { setSpeed } from './grip';
-import type { RaceChanges, RaceResultRow, RaceState } from './state';
+import type { RaceChanges, RaceResultRow, RaceState, Shot } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
 /**
@@ -294,7 +294,8 @@ export function stepRace(
     car.keys = keys;
   }
 
-  const shots: Car[] = [];
+  // Indices into `live` of the cars that entered a rocket pad this tick.
+  const shooters: number[] = [];
   const touchedBefore = Int32Array.from(live, (car) => car.touch);
   bump(live, track.bounds, config);
   // A push can carry a car back over the line it has just crossed. Its piece is then stale and
@@ -360,41 +361,13 @@ export function stepRace(
           // The slide is dropped at take-off: all the velocity is along the nose.
           if (config.handling === 'grip') setSpeed(car, car.speed, config);
         }
-        if (kind === 'rocket') shots.push(car);
+        if (kind === 'rocket') shooters.push(i);
         break;
       }
     }
     car.onPad = inside;
     crossings[i] = (crossings[i] as number) + moved.crossed;
   }
-  // Resolve after all cars have moved so the result does not depend on iteration order.
-  for (const owner of shots) {
-    let target: Car | undefined;
-    let nearest = BONUS.range;
-    for (const rival of live) {
-      if (!validTarget(rival, tick)) continue;
-      const gap = progress(rival, track) - progress(owner, track);
-      if (gap > 0 && gap <= nearest) {
-        target = rival;
-        nearest = gap;
-      }
-    }
-    if (target) {
-      target.speed = target.vx = target.vy = target.turn = target.steer = 0;
-      target.boostTicks = target.oilTicks = 0;
-      target.resetTicks = reset;
-      target.immuneUntil = tick + reset + BONUS.immuneTicks;
-    }
-  }
-
-  // After the rockets: a car's last move in the air still dodges one. A timer granted this tick
-  // is not counted down, so it lasts exactly its moves.
-  for (let i = 0; i < live.length; i += 1) {
-    const car = live[i] as Car;
-    if ((aloft[i] as number) & 1) car.jumpTicks = (car.jumpTicks ?? 1) - 1;
-    if ((aloft[i] as number) & 2) car.flightTicks = (car.flightTicks ?? 1) - 1;
-  }
-
   const changes: RaceChanges = {
     laps: [],
     finished: [],
@@ -434,7 +407,105 @@ export function stepRace(
     }
   }
 
-  const next: RaceState = { ...state, cars, tick, firstFinish };
-  if (over(next, config)) next.results = raceResults(next, track, config);
+  // Rockets, resolved only now that every car has moved, crossed the line and taken its pads: the
+  // result then does not depend on the order of the cars, and a lap is settled before anyone's
+  // progress is read. The shots are copies: the state we were given is left alone.
+  let flying: Shot[] = state.shots?.length ? state.shots.map((shot) => ({ ...shot })) : [];
+  if (flying.length > 0 || shooters.length > 0) {
+    const bySlot = new Map<number, Car>();
+    for (const car of live) bySlot.set(car.slot, car);
+    for (const shot of flying) {
+      const target = bySlot.get(shot.to);
+      if (target) {
+        shot.tx = target.x;
+        shot.ty = target.y;
+      }
+    }
+    // Due this tick: a hit if the target is still fair game; hit or miss, the shot is over.
+    const pending: Shot[] = [];
+    for (const shot of flying) {
+      if (shot.due > tick) {
+        pending.push(shot);
+        continue;
+      }
+      const target = bySlot.get(shot.to);
+      const hit = target !== undefined && validTarget(target, tick);
+      if (hit) {
+        target.speed = target.vx = target.vy = target.turn = target.steer = 0;
+        target.boostTicks = target.oilTicks = 0;
+        target.resetTicks = reset;
+        target.immuneUntil = tick + reset + BONUS.immuneTicks;
+      }
+      changes.arrivals.push({
+        kind: shot.kind,
+        to: shot.to,
+        at: shot.at,
+        hit,
+        x: hit ? target.x : shot.tx,
+        y: hit ? target.y : shot.ty,
+      });
+    }
+    flying = pending;
+    if (shooters.length > 0) {
+      // Worked out once per car, and only on a tick that locks a shot.
+      const covered = live.map((car) => progress(car, track));
+      const reserved = new Set(flying.map((shot) => shot.to));
+      shooters.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+      for (const s of shooters) {
+        const owner = live[s] as Car;
+        let target: Car | undefined;
+        let nearest = 0;
+        for (let i = 0; i < live.length; i += 1) {
+          const rival = live[i] as Car;
+          const gap = (covered[i] as number) - (covered[s] as number);
+          if (gap <= 0 || gap > BONUS.range || reserved.has(rival.slot)) continue;
+          if (target && (gap > nearest || (gap === nearest && rival.slot > target.slot))) continue;
+          if (validTarget(rival, tick)) {
+            target = rival;
+            nearest = gap;
+          }
+        }
+        if (!target) continue;
+        reserved.add(target.slot);
+        const { x, y } = owner;
+        const due = tick + BONUS.rocketTicks;
+        flying.push({
+          kind: 'rocket',
+          from: owner.slot,
+          to: target.slot,
+          at: tick,
+          due,
+          x,
+          y,
+          tx: target.x,
+          ty: target.y,
+        });
+        changes.shots.push({
+          kind: 'rocket',
+          from: owner.slot,
+          to: target.slot,
+          x,
+          y,
+          at: tick,
+          due,
+        });
+      }
+    }
+  }
+
+  // After the rockets: a car's last move in the air still dodges one. A timer granted this tick
+  // is not counted down, so it lasts exactly its moves.
+  for (let i = 0; i < live.length; i += 1) {
+    const car = live[i] as Car;
+    if ((aloft[i] as number) & 1) car.jumpTicks = (car.jumpTicks ?? 1) - 1;
+    if ((aloft[i] as number) & 2) car.flightTicks = (car.flightTicks ?? 1) - 1;
+  }
+
+  const next: RaceState = { ...state, cars, tick, firstFinish, shots: flying };
+  if (over(next, config)) {
+    next.results = raceResults(next, track, config);
+    // The race is decided: a rocket still in the air has nobody left to hit and says nothing.
+    next.shots = [];
+  }
   return { state: next, changes };
 }
