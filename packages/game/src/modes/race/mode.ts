@@ -166,8 +166,10 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     cars[i] = { ...car, bot: true, abandoned: true, keys: 0, pace: configOf(state).coolPace };
     return { ...state, cars };
   },
+  // Rockets in flight die with the round: this path skips the last stepRace, which clears them.
   finish: (state, names) => ({
     ...state,
+    shots: [],
     results: raceResults(state, trackOf(state), configOf(state), names),
   }),
   // Back to a lobby: the same players, none of the round.
