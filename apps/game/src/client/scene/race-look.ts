@@ -1,4 +1,3 @@
-import { TILE } from '@clicker/game';
 import {
   AdditiveBlending,
   type Blending,
