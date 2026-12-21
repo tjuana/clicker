@@ -76,6 +76,29 @@ describe('the phase of a jump', () => {
   });
 });
 
+describe('a jump seen before the clock has started', () => {
+  it('has no progress yet and does not remember the unstarted clock as its start', () => {
+    const phases = createJumpPhases();
+    expect(phases.progress(0, true, Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(phases.progress(0, true, 100)).toBe(0);
+    expect(phases.progress(0, true, 100 + BONUS.jumpTicks / 2)).toBeCloseTo(0.5, 9);
+  });
+
+  it('draws no NaN, and the arc still rises once the clock runs', () => {
+    const gear = createLandingGear();
+    const s = sample(car(0, { flags: JUMPING }));
+    gear.update(s, 1 / 60, Number.NEGATIVE_INFINITY);
+    const m = new Matrix4();
+    gear.wheels.getMatrixAt(0, m);
+    expect(m.elements.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(gear.pitch[0])).toBe(true);
+    gear.update(s, 1 / 60, 100);
+    gear.update(s, 1 / 60, 100 + BONUS.jumpTicks / 2);
+    expect(gear.lift[0] ?? 0).toBeGreaterThan(0.5);
+    gear.dispose();
+  });
+});
+
 const translation = (m: Matrix4) => new Vector3().setFromMatrixPosition(m);
 
 describe('the landing gear in a jump', () => {
