@@ -10,6 +10,9 @@ export const RIGHT = 8;
 export interface Car {
   flightTicks?: number;
   onPad?: boolean;
+  boostTicks?: number;
+  oilTicks?: number;
+  resetTicks?: number;
   slot: number;
   /** The id other players see; the secret one never reaches the rules. */
   publicId: string;
@@ -65,7 +68,11 @@ export function alongAfter(
 ): number {
   if (keys & GAS) {
     // Never pulled down by the gas itself: the grass drag slows a car entering grass gradually.
-    return speed < top ? Math.min(top, speed + config.accel * scale) : speed;
+    const gain =
+      config.arcade && speed >= (config.topSpeed * scale) / 2
+        ? Math.max(1, config.accel - 1)
+        : config.accel;
+    return speed < top ? Math.min(top, speed + gain * scale) : speed;
   }
   if (keys & BRAKE) {
     return speed > 0
@@ -102,9 +109,19 @@ function steer(car: Car, config: RaceConfig): void {
 export function driveClassic(car: Car, track: Track, config: RaceConfig): number {
   const road = onRoad(track, car);
   const top = Math.round(((road ? config.topSpeed : config.grassSpeed) * car.pace) / 100);
+  if (road && car.speed > top) car.speed = Math.max(top, car.speed - config.grassDrag);
   accelerate(car, config, top);
   if (!road && car.speed > config.grassSpeed) {
     car.speed = Math.max(config.grassSpeed, car.speed - config.grassDrag);
+  }
+  if (
+    config.arcade &&
+    car.speed > config.turnSpeed &&
+    car.keys & (LEFT | RIGHT) &&
+    !(car.keys & LEFT && car.keys & RIGHT)
+  ) {
+    // At full throttle a sustained turn still scrubs speed.
+    car.speed -= Math.ceil((4 * car.speed * car.speed) / (config.topSpeed * config.topSpeed));
   }
   steer(car, config);
   car.x += Math.trunc((car.speed * cos(car.heading)) / ONE);

@@ -1,4 +1,4 @@
-import { TILE, TURN } from '@clicker/game';
+import { ARCADE, BOOST, FLYING, TILE, TURN } from '@clicker/game';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { InstancedMesh, Vector3 } from 'three';
@@ -6,11 +6,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarInfo } from '../race/model';
 import { useRace } from '../race/store';
 import { useClient } from '../store';
+import { useDriverLabels } from './driver-labels';
 import { createLandingGear } from './flight';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
 import { createRaceEffects } from './race-effects';
-import { ASSETS, CAR, CHASE, DUST, SPARKS } from './race-look';
+import { ASSETS, CAR, CHASE, DUST, OVERVIEW, SPARKS } from './race-look';
 
 const CAR_URL = `${ASSETS}/monolith-bolid.glb`;
 
@@ -70,6 +71,7 @@ export function Racers() {
     you: null as string | null,
     slot: -1,
   });
+  const drawLabels = useDriverLabels();
   const engaged = useRef(false);
 
   useFrame((state, delta) => {
@@ -77,7 +79,7 @@ export function Racers() {
     const sample = timeline?.sample(performance.now()) ?? null;
     if (model === null || sample === null) return;
     gear.update(sample, delta);
-    poseCars(meshes, sample, gear.lift);
+    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid);
     if (sample.count === 0) return;
 
     const you = useClient.getState().you;
@@ -107,7 +109,17 @@ export function Racers() {
       camera.position.lerp(stand, k);
       look.lerp(target, k);
     }
+    if ('fov' in camera) {
+      const speed = Math.min(1, Math.max(0, car.speed / ARCADE.topSpeed));
+      const desired =
+        OVERVIEW.fov +
+        CHASE.speedFov * speed ** 2 +
+        (car.flags & BOOST ? 7 : car.flags & FLYING ? 4 : 0);
+      camera.fov += (desired - camera.fov) * (1 - Math.exp(-4 * Math.min(delta, 0.05)));
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(look);
+    drawLabels(sample, camera, state.size.width, state.size.height, gear.lift);
   });
 
   return (

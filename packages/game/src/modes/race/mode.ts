@@ -2,8 +2,8 @@ import type { Mode } from '..';
 import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
-import { GRIP_RACE, RACE, type RaceConfig } from './config';
-import { FLYING } from './flight';
+import { ARCADE, ARCADE_GRIP, type RaceConfig } from './config';
+import { BONUS, BOOST, FLYING, RESETTING, SLIP } from './flight';
 
 export { HANDLINGS, type Handling } from './config';
 
@@ -25,7 +25,7 @@ const KEYS = GAS | BRAKE | LEFT | RIGHT;
 const built = new Map<string, Track>();
 /** The numbers a race is run by: the car physics is part of the race's state, fixed at the start. */
 function configOf(state: RaceState): RaceConfig {
-  return state.handling === 'grip' ? GRIP_RACE : RACE;
+  return state.handling === 'grip' ? ARCADE_GRIP : ARCADE;
 }
 
 function trackOf(state: RaceState): Track {
@@ -54,6 +54,9 @@ export function carFlags(state: RaceState, car: Car): number {
   const track = trackOf(state);
   const onGrass = Math.abs(walk(track, car.piece, car.x, car.y).lateral) > track.road;
   return (
+    (car.boostTicks ? BOOST : 0) |
+    (car.oilTicks ? SLIP : 0) |
+    (car.resetTicks ? RESETTING : 0) |
     (car.flightTicks ? FLYING : 0) |
     (car.finish !== null ? FINISHED : 0) |
     (onGrass ? ON_GRASS : 0) |
@@ -77,13 +80,22 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     if (state.index[publicId] !== undefined) return state;
     // A new car takes the next free slot.
     const slot = state.cars.reduce((top, car) => Math.max(top, car.slot + 1), 0);
-    // In the countdown the cars stand still on the grid: the newcomer takes the next spot, where
-    // `startRace` would have put it, and races. Slots were numbered from zero at the start, so
-    // the slot is the place.
+    // In the countdown the cars stand still on the grid: the newcomer takes the lowest place no
+    // car holds, and races. Not "the one after the top slot": the grid was shuffled, and when a
+    // car has left, that place may already be somebody's.
     if (state.onGrid && state.tick === 0) {
+      const road = trackOf(state);
+      const held = new Set(state.cars.map((car) => `${car.x},${car.y}`));
+      let place = 0;
+      let spot = gridSpot(road, configOf(state), place);
+      while (held.has(`${spot.x},${spot.y}`)) spot = gridSpot(road, configOf(state), ++place);
       const car = {
         ...newCar(slot, publicId, bot),
-        ...gridSpot(trackOf(state), configOf(state), slot),
+        ...spot,
+        boostTicks: Math.min(
+          BONUS.launchCap,
+          Math.floor(place / road.gridColumns) * BONUS.launchTicksPerRow,
+        ),
       };
       return withCars(state, [...state.cars, car]);
     }
@@ -101,15 +113,15 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     return withCars(state, cars);
   },
   // Slots are given here, in the room's order of the public ids, and not when a player joins: the
-  // grid, the bots' pace and every tie-break follow the slot, and none of them may depend on
+  // grid shuffle, the bots' pace and every tie-break follow the slot, and none of them may depend on
   // who happened to connect first.
   // The track and the handling are the room's settings, read here and nowhere else: a lobby may change it any time
   // before the round, and the cars are put on the grid of the track the round is raced on.
-  startRound: (state, _goAt, _config, settings) => {
+  startRound: (state, goAt, _config, settings) => {
     const cars = [...state.cars]
       .sort((a, b) => comparePublicIds(a.publicId, b.publicId))
       .map((car, slot) => ({ ...car, slot }));
-    const chosen = { ...state, track: settings.track, handling: settings.handling };
+    const chosen = { ...state, padSeed: goAt, track: settings.track, handling: settings.handling };
     return startRace(withCars(chosen, cars), trackOf(chosen), configOf(chosen));
   },
   applyInput: (state, publicId, input) => {

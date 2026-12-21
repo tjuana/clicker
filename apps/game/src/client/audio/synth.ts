@@ -10,10 +10,10 @@ import { type Note, notesIn } from './score';
 
 /** The timer looks this often, and hands WebAudio the notes of the next `AHEAD` seconds. */
 const EVERY_MS = 25;
-const AHEAD = 0.1;
+const AHEAD = 0.32;
 /**
- * Browsers run a hidden tab's timers about once a second, so a tenth of a second of lookahead
- * would play a tenth of the music. While hidden, the notes of the next second and a half are handed
+ * Browsers run a hidden tab's timers about once a second, so the foreground scheduling window
+ * would miss most of the music. While hidden, the notes of the next second and a half are handed
  * over each time, which covers the gap with some to spare. `cursor` keeps a note from being
  * scheduled twice when the tab comes back and the window shrinks again.
  */
@@ -37,6 +37,8 @@ const LEVEL = {
   engine: 0.25,
   chord: 0.07,
   thud: 0.3,
+  bell: 0.06,
+  bonk: 0.05,
 };
 
 /** An exponential ramp cannot reach 0, so a sound dies to this instead. */
@@ -100,17 +102,23 @@ export interface Synth {
    * frame. It does nothing until the context runs and the recording is decoded, and starts the
    * voice on the first call after that.
    */
-  engine: (speed: number, gas: boolean) => void;
+  engine: (speed: number, gas: boolean, flying?: boolean, boosted?: boolean) => void;
   /** Lets the engine go quiet (a finished car, a hidden tab, the end of the race). */
   engineOff: () => void;
   /** A lap, a finish and a bump, put back by `delay` seconds like the other answers. */
   lap: (delay: number) => void;
   finish: (delay: number) => void;
   thud: (delay: number) => void;
+  /** A sleigh bell for a pickup taken and a comic bonk for a rocket's hit, put back by `delay`. */
+  bell: (delay: number) => void;
+  bonk: (delay: number) => void;
 }
 
 /** The engine's voice: the looping recording through a gain and a low-pass, both set by `engineVoice`. */
 interface Hum {
+  wind: AudioBufferSourceNode;
+  air: GainNode;
+  jet: BiquadFilterNode;
   source: AudioBufferSourceNode;
   amp: GainNode;
   cut: BiquadFilterNode;
@@ -292,6 +300,8 @@ export function createSynth(): Synth {
     const gone = hum;
     hum = null;
     gone.amp.gain.setTargetAtTime(0, currentTime, 0.05);
+    gone.air.gain.setTargetAtTime(0, currentTime, 0.05);
+    gone.wind.stop(currentTime + 0.5);
     gone.source.stop(currentTime + 0.5);
   }
 
@@ -321,11 +331,12 @@ export function createSynth(): Synth {
         anchor: null,
         cursor: Number.NEGATIVE_INFINITY,
       };
+      tick();
     },
 
     stop,
 
-    engine: (speed, gas) => {
+    engine: (speed, gas, flying, boosted) => {
       if (engine === null || engine.motor === null || engine.ctx.state !== 'running') return;
       const { ctx, master, motor } = engine;
       if (hum === null) {
@@ -339,14 +350,26 @@ export function createSynth(): Synth {
         source.loop = true;
         source.connect(cut).connect(amp).connect(master);
         source.start();
-        hum = { source, amp, cut };
+        const wind = ctx.createBufferSource();
+        wind.buffer = engine.noise;
+        wind.loop = true;
+        const jet = ctx.createBiquadFilter();
+        jet.type = 'bandpass';
+        jet.Q.value = 3;
+        const air = ctx.createGain();
+        air.gain.value = 0;
+        wind.connect(jet).connect(air).connect(master);
+        wind.start();
+        hum = { source, amp, cut, wind, jet, air };
       }
       // A short time constant: each frame moves the target and the glide hides the steps.
       const now = ctx.currentTime;
       const voice = engineVoice(speed, gas);
-      hum.source.playbackRate.setTargetAtTime(voice.rate, now, 0.06);
+      hum.air.gain.setTargetAtTime(flying ? 0.12 : boosted ? 0.08 : 0.012 * speed ** 3, now, 0.09);
+      hum.jet.frequency.setTargetAtTime((flying ? 750 : 300) + 1000 * speed, now, 0.15);
+      hum.source.playbackRate.setTargetAtTime(flying ? 1.2 + speed * 0.55 : voice.rate, now, 0.06);
       hum.cut.frequency.setTargetAtTime(voice.cutoff, now, 0.06);
-      hum.amp.gain.setTargetAtTime(LEVEL.engine * voice.gain, now, 0.06);
+      hum.amp.gain.setTargetAtTime(LEVEL.engine * voice.gain * (flying ? 0.32 : 1), now, 0.06);
     },
 
     engineOff,
@@ -371,6 +394,45 @@ export function createSynth(): Synth {
       if (engine === null || muted || engine.ctx.state !== 'running') return;
       const { ctx, master } = engine;
       tone(ctx, master, 'sine', 120, 40, 0.1, ctx.currentTime + delay, 0.18, LEVEL.thud);
+    },
+
+    bell: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      const at = ctx.currentTime + delay;
+      // A bell's partials are not harmonic; struck twice, a little apart, it reads as a sleigh bell.
+      for (const [strike, dur] of [
+        [0, 0.6],
+        [0.11, 0.4],
+      ] as const) {
+        for (const [ratio, share] of [
+          [1, 1],
+          [2.76, 0.5],
+          [5.4, 0.25],
+        ] as const) {
+          const pitch = 1568 * ratio;
+          tone(
+            ctx,
+            master,
+            'sine',
+            pitch,
+            pitch,
+            0.01,
+            at + strike,
+            dur,
+            LEVEL.bell * share,
+            0.002,
+          );
+        }
+      }
+    },
+
+    bonk: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      const at = ctx.currentTime + delay;
+      tone(ctx, master, 'square', 330, 80, 0.25, at, 0.3, LEVEL.bonk);
+      tone(ctx, master, 'sine', 160, 60, 0.2, at, 0.25, LEVEL.thud);
     },
 
     setMuted: (value) => {

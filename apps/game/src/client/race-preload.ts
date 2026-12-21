@@ -20,7 +20,8 @@ export const RACE_TEXTURES = [
 export function preloadRace(): void {
   useLoader.preload(GLTFLoader, RACE_MODELS[0] as string);
   useLoader.preload(TextureLoader, RACE_TEXTURES);
-  // The sky is read by drei's Environment, which has a cache of its own; warming the browser's is
-  // the most that can be done from outside.
-  fetch(SKY).catch(() => undefined);
+  // Decode the HDR in the lobby using the same loader cache as Environment.
+  void import('@react-three/drei').then(({ useEnvironment }) =>
+    useEnvironment.preload({ files: SKY }),
+  );
 }

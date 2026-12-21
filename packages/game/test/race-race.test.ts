@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { carFlags } from '../src/modes/race';
-import { BRAKE, type Car, GAS, LEFT } from '../src/modes/race/car';
-import { RACE } from '../src/modes/race/config';
-import { cos, ONE, sin } from '../src/modes/race/fixed';
-import { FLYING } from '../src/modes/race/flight';
+import { alongAfter, BRAKE, type Car, GAS, LEFT } from '../src/modes/race/car';
+import { ARCADE, ARCADE_GRIP, RACE } from '../src/modes/race/config';
+import { cos, ONE, sin, TILE } from '../src/modes/race/fixed';
+import { BONUS, FLYING, layoutTick, padLayout, pickup } from '../src/modes/race/flight';
 import { over, raceResults, standings, startRace, stepRace } from '../src/modes/race/race';
 import { emptyRace, newCar, type RaceState } from '../src/modes/race/state';
 import { buildTrack, point, project, type TrackData } from '../src/modes/race/track';
@@ -45,7 +45,7 @@ function run(state: RaceState, ticks: number): RaceState {
 }
 
 it('a pad grants three seconds of flight and cannot refresh while parked on it', () => {
-  const start = placed(1, (track.pieces[1]?.length ?? 0) / 2);
+  const start = placed(1, (track.pieces[1]?.length ?? 0) / 2, { lap: 1 });
   const active = run(start, 3 * RACE.ticksPerSecond);
   expect(carFlags(active, active.cars[0] as Car) & FLYING).toBe(FLYING);
   const ended = run(active, 1);
@@ -453,5 +453,225 @@ describe('the step', () => {
     it('are flagged as touching on every tick of the contact', () => {
       expect(held().touching).toEqual(Array(60).fill(true));
     });
+  });
+});
+
+describe('arcade race', () => {
+  it('has a 103-tick acceleration curve and a higher road limit', () => {
+    let v = 0;
+    for (let i = 0; i < 102; i++) v = alongAfter(v, GAS, ARCADE, ARCADE.topSpeed);
+    expect(v).toBeLessThan(ARCADE.topSpeed);
+    expect(alongAfter(v, GAS, ARCADE, ARCADE.topSpeed)).toBe(246);
+  });
+  for (const config of [ARCADE, ARCADE_GRIP])
+    for (const id of ['temple', 'ring']) {
+      it(`${id} ${config.handling} completes a full grid with pickups`, () => {
+        const road = buildTrack(TRACKS[id] as TrackData);
+        let state = startRace(
+          {
+            ...emptyRace(
+              id,
+              1,
+              Array.from({ length: 20 }, (_, slot) => newCar(slot, `b${slot}`, true)),
+              config.handling,
+            ),
+            padSeed: 148713,
+          },
+          road,
+          config,
+        );
+        while (!over(state, config)) state = stepRace(state, road, config).state;
+        expect(state.cars.filter((car) => car.finish !== null)).toHaveLength(20);
+      });
+    }
+});
+
+describe('multiplayer race feedback', () => {
+  it('draws grid spots independently of colours and gives back rows a short launch', () => {
+    const initial = { ...field(10), padSeed: 1000 };
+    const a = startRace(initial, track, ARCADE);
+    const b = startRace({ ...initial, padSeed: 7777 }, track, ARCADE);
+    expect(a.cars.map((c) => c.slot)).toEqual(b.cars.map((c) => c.slot));
+    expect(a.cars.map((c) => c.x)).not.toEqual(b.cars.map((c) => c.x));
+    expect(a.cars.filter((c) => !c.boostTicks)).toHaveLength(track.gridColumns);
+    expect(a.cars.every((c) => (c.boostTicks ?? 0) <= BONUS.launchCap)).toBe(true);
+  });
+  it('matches the visible and active pads at spawn, during gaps and on resync', () => {
+    for (const id of ['temple', 'ring']) {
+      const seed = 9384;
+      let gaps = 0;
+      for (let tick = 0; tick < 2 * BONUS.period; tick++) {
+        const layout = padLayout(id, seed, layoutTick(id, tick));
+        expect(layout).toEqual(padLayout(id, seed, tick));
+        if (!pickup(id, id === 'ring' ? 1 : 0, seed, tick)) gaps++;
+      }
+      expect(gaps).toBe(2 * BONUS.hidden);
+    }
+  });
+  it('passes through a ground car in flight without a collision or loss of speed', () => {
+    const s = placed(1, 1000, { flightTicks: 20, speed: 180, keys: GAS });
+    s.cars.push({ ...(s.cars[0] as Car), slot: 1, flightTicks: 0, speed: 0, keys: 0 });
+    const result = stepRace(s, track, ARCADE);
+    expect(result.changes.bumped).toEqual([]);
+    expect(result.state.cars[0]?.speed).toBeGreaterThan(180);
+  });
+  it('braking gives a tighter turn than holding the throttle', () => {
+    for (const config of [ARCADE, ARCADE_GRIP]) {
+      function turn(keys: number) {
+        let s = placed(1, 500, {
+          speed: config.topSpeed,
+          vy: config.topSpeed * config.grip.scale,
+          keys: keys | LEFT,
+        });
+        const start = s.cars[0] as Car;
+        for (let i = 0; i < 10; i++) s = stepRace(s, track, config).state;
+        const car = s.cars[0] as Car;
+        return Math.abs(start.heading - car.heading) / Math.hypot(car.x - start.x, car.y - start.y);
+      }
+      expect(turn(BRAKE)).toBeGreaterThan(turn(GAS));
+    }
+  });
+});
+
+describe('the grid before the start line', () => {
+  for (const config of [ARCADE, ARCADE_GRIP])
+    for (const id of ['ring', 'temple']) {
+      it(`${id} ${config.handling}: no car collects a pickup before it crosses the line`, () => {
+        const road = buildTrack(TRACKS[id] as TrackData);
+        const bad: number[] = [];
+        for (let seed = 1; seed <= 200; seed++) {
+          const cars = Array.from({ length: 20 }, (_, slot) => newCar(slot, `p${slot}`, false));
+          const start = startRace(
+            { ...emptyRace(id, 1, cars, config.handling), padSeed: seed },
+            road,
+            config,
+          );
+          const after = stepRace(start, road, config).state;
+          const hit = after.cars.some(
+            (car) =>
+              (car.flightTicks ?? 0) > 0 ||
+              (car.oilTicks ?? 0) > 0 ||
+              (car.resetTicks ?? 0) > 0 ||
+              (car.boostTicks ?? 0) > BONUS.launchCap,
+          );
+          if (hit) bad.push(seed);
+        }
+        expect(bad).toEqual([]);
+      });
+    }
+});
+
+describe('the grid under gas', () => {
+  for (const config of [ARCADE, ARCADE_GRIP])
+    for (const id of ['ring', 'temple']) {
+      it(`${id} ${config.handling}: a grid holding gas takes no pickup while its cars are on lap 0`, () => {
+        const road = buildTrack(TRACKS[id] as TrackData);
+        const failing: number[] = [];
+        // Every third seed: the defect shows in nine seeds of ten, and the file stays fast.
+        for (let seed = 1; seed <= 200; seed += 3) {
+          const cars = Array.from({ length: 20 }, (_, slot) => ({
+            ...newCar(slot, `p${slot}`, false),
+            keys: GAS,
+          }));
+          let state = startRace(
+            { ...emptyRace(id, 1, cars, config.handling), padSeed: seed },
+            road,
+            config,
+          );
+          // Three seconds: long enough for the back rows to roll through the pad area, which a
+          // single tick cannot show.
+          for (let t = 0; t < 90 && !failing.includes(seed); t++) {
+            state = stepRace(state, road, config).state;
+            const hit = state.cars.some(
+              (car) =>
+                car.lap === 0 &&
+                ((car.flightTicks ?? 0) > 0 ||
+                  (car.oilTicks ?? 0) > 0 ||
+                  (car.resetTicks ?? 0) > 0 ||
+                  (car.boostTicks ?? 0) > BONUS.launchCap),
+            );
+            if (hit) failing.push(seed);
+          }
+        }
+        expect(failing).toEqual([]);
+      });
+    }
+});
+
+describe('the pickups the server actually deals', () => {
+  const SEED = 4242;
+  /** A pad of this kind on show at some tick: where it lies, and the tick a step must run at. */
+  function dealt(kind: 'boost' | 'flight' | 'oil' | 'rocket') {
+    for (let tick = 1; tick <= 2 * BONUS.period; tick++) {
+      const pads = padLayout(track.id, SEED, tick)[kind];
+      const piece = Object.keys(pads)[0];
+      if (piece !== undefined)
+        return { piece: Number(piece), lateral: pads[Number(piece)] as number, tick };
+    }
+    throw new Error(`no ${kind} pad is ever dealt on the ring for seed ${SEED}`);
+  }
+  /** One car on the dealt pad, lap 1, so that the step at `tick` finds it in the pad's middle. */
+  function onDealt(kind: 'boost' | 'flight' | 'oil' | 'rocket', extra: Partial<Car> = {}) {
+    const { piece, lateral, tick } = dealt(kind);
+    const along = (track.pieces[piece]?.length ?? 0) / 2;
+    const state = placed(
+      piece,
+      along,
+      { ...point(track, piece, along, lateral), lap: 1, ...extra },
+      tick - 1,
+    );
+    return { ...state, padSeed: SEED };
+  }
+  const step = (state: RaceState) => stepRace(state, track, ARCADE).state;
+  const advanceDealt = (state: RaceState, n: number) => {
+    let next = state;
+    for (let i = 0; i < n; i++) next = step(next);
+    return next;
+  };
+
+  it('a boost pad gives the turbo above the launch boost and above road speed', () => {
+    const car = step(onDealt('boost', { speed: 240, keys: GAS })).cars[0] as Car;
+    expect(car.boostTicks).toBeGreaterThan(BONUS.launchCap);
+    expect(car.speed).toBeGreaterThan(ARCADE.topSpeed);
+  });
+  it('turbo fades back to the normal limit', () => {
+    const boosted = step(onDealt('boost', { speed: 240, keys: GAS }));
+    expect(advanceDealt(boosted, 60).cars[0]?.boostTicks).toBe(0);
+  });
+  it('oil cancels turbo, unless the car is airborne', () => {
+    const car = step(onDealt('oil', { speed: 100, boostTicks: 3 })).cars[0] as Car;
+    expect(car.boostTicks).toBe(0);
+    expect(step(onDealt('oil', { flightTicks: 10 })).cars[0]?.oilTicks).toBeFalsy();
+  });
+  it('a flight pad lifts the car', () => {
+    const car = step(onDealt('flight', { speed: 150, keys: GAS })).cars[0] as Car;
+    expect(car.flightTicks).toBeGreaterThan(0);
+  });
+  it('an oil pad cuts the speed in half and takes the wheel for a while', () => {
+    const car = step(onDealt('oil', { speed: 100 })).cars[0] as Car;
+    expect(car.oilTicks).toBeGreaterThan(0);
+    expect(car.speed).toBeLessThan(51);
+  });
+  it('oil leaves no negative zero in a car that was nearly still', () => {
+    for (const config of [ARCADE, ARCADE_GRIP]) {
+      const state = onDealt('oil', { speed: -1, vx: -1, vy: -1 });
+      const car = stepRace(state, track, config).state.cars[0] as Car;
+      expect([car.speed, car.vx, car.vy].map((v) => Object.is(v, -0))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    }
+  });
+  it('a rocket pad stops the rival ahead within range', () => {
+    const state = onDealt('rocket', { speed: 100, keys: GAS });
+    const owner = state.cars[0] as Car;
+    const ahead = project(track, owner.piece, owner.x, owner.y).along + TILE;
+    const rival = placed(owner.piece, ahead, { slot: 1, lap: 1, keys: GAS }).cars[0] as Car;
+    const hit = step({ ...state, cars: [owner, rival] });
+    expect(hit.cars[1]?.resetTicks).toBe(30);
+    const resumed = advanceDealt(hit, 31);
+    expect(resumed.cars[1]?.lap).toBe(1);
+    expect(resumed.cars[1]?.speed).toBeGreaterThan(0);
   });
 });

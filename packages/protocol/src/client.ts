@@ -26,8 +26,11 @@ export const MAX_NAME_LENGTH = 20;
  * strict version-5 client rejects; bit 4 of a car's flags (`FLYING`, a car over a
  * flight pad) travels in the same release.
  * 7: a host can stop or restart the round. Version 6 rejects the round_stopped notice.
+ * 8: the wire format is the same, but the race's pickups changed meaning: they rotate on a schedule
+ * from the round's start, and bits 5–7 of a car's flags carry turbo, oil and recovering. A version-7
+ * tab would draw the old fixed pads against the new server, so it is sent to reload instead.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 const encoder = new TextEncoder();
 

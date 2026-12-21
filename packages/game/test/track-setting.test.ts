@@ -118,14 +118,12 @@ describe('the round raced on the chosen track', () => {
     const built = buildTrack(TRACKS[track] as never);
     const cars = [...race.cars].sort((a, b) => a.slot - b.slot);
     expect(cars.length).toBeGreaterThan(1);
-    cars.forEach((car, place) => {
-      const spot = gridSpot(built, RACE_PACE, place);
-      expect({ x: car.x, y: car.y, piece: car.piece }).toEqual({
-        x: spot.x,
-        y: spot.y,
-        piece: spot.piece,
-      });
-    });
+    // The draw changes who occupies a spot, never the set of spots.
+    const positions = cars.map(({ x, y, piece }) => ({ x, y, piece }));
+    for (let place = 0; place < cars.length; place++) {
+      const { x, y, piece } = gridSpot(built, RACE_PACE, place);
+      expect(positions).toContainEqual({ x, y, piece });
+    }
   });
 
   it('follows a change made after a previous round', () => {

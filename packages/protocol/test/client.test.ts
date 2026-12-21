@@ -160,8 +160,8 @@ describe('parseClientMessage', () => {
     }
   });
 
-  it('uses version 7 for host round controls after version 6 introduced handling', () => {
-    expect(PROTOCOL_VERSION).toBe(7);
+  it('uses version 8, for the race whose pickups rotate, after version 7 brought host round controls', () => {
+    expect(PROTOCOL_VERSION).toBe(8);
   });
 
   it('rejects a message with a mismatched protocol version', () => {

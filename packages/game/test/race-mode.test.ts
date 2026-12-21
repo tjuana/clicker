@@ -3,7 +3,7 @@ import { DEFAULT_ROOM_SETTINGS } from '../src/modes/cycles/config';
 import { random } from '../src/modes/cycles/random';
 import { carsInOrder, onField, raceMode } from '../src/modes/race';
 import { RACE } from '../src/modes/race/config';
-import { over, raceResults, standings } from '../src/modes/race/race';
+import { gridSpot, over, raceResults, standings } from '../src/modes/race/race';
 import type { RaceState } from '../src/modes/race/state';
 import { buildTrack, type TrackData } from '../src/modes/race/track';
 import { TRACKS } from '../src/modes/race/tracks';
@@ -151,6 +151,22 @@ describe('the race mode', () => {
   describe('a player who joins in the countdown', () => {
     const track = buildTrack(TRACKS.ring as TrackData);
 
+    it('never takes a place another car holds, however the grid was shuffled', () => {
+      const six = ['1', '2', '3', '4', '5', '6'];
+      const clashes: number[] = [];
+      for (let seed = 1; seed <= 200; seed += 1) {
+        let state = raceMode.create(42);
+        for (const id of six) state = raceMode.addPlayer(state, id, false, 0, config, settings);
+        state = raceMode.startRound(state, seed, config, settings);
+        // The car in the top slot leaves, and somebody else joins.
+        state = raceMode.removePlayers?.(state, ['6']) as RaceState;
+        state = raceMode.addPlayer(state, '7', false, 0, config, settings);
+        const spots = new Set(state.cars.map((car) => `${car.x},${car.y}`));
+        if (spots.size !== state.cars.length) clashes.push(seed);
+      }
+      expect(clashes).toEqual([]);
+    });
+
     it('takes the next place on the grid and races', () => {
       const grid = build(['1', '2'], new Set());
       const joined = raceMode.addPlayer(grid, '3', false, 0, config, settings);
@@ -158,9 +174,9 @@ describe('the race mode', () => {
       const late = joined.cars[joined.index['3'] as number];
       expect(late?.out).toBe(false);
       expect(standings(joined, track)).toContain(late?.slot);
-      // Where the grid would have put it had it been there when the round started.
-      const together = build(['1', '2', '3'], new Set(['1', '3']));
-      const expected = together.cars[together.index['3'] as number];
+      // The original shuffled grid stays put. Late players occupy the next empty place.
+      const expected = gridSpot(track, RACE, grid.cars.length);
+      expect(joined.cars.slice(0, grid.cars.length)).toEqual(grid.cars);
       expect(late).toMatchObject({ x: expected?.x, y: expected?.y, heading: expected?.heading });
       let state = raceMode.applyInput(joined, '3', { type: 'keys', mask: 1 }, 0, config, settings);
       const step = raceMode.step as NonNullable<typeof raceMode.step>;

@@ -1,9 +1,10 @@
-import { FINISHED, RACE } from '@clicker/game';
+import { ARCADE, BOOST, FINISHED, FLYING } from '@clicker/game';
 import { useEffect, useRef } from 'react';
 import { renderDelay } from '../clock-estimate';
 import { onRaceEvents, useRace } from '../race/store';
 import { useClient } from '../store';
 import { useMuted } from './mute';
+import { BELL, BONK, cueWatch } from './pickup-cues';
 import { synth } from './synth';
 
 /** The slot of a public id in a race's info, or -1. */
@@ -41,6 +42,9 @@ export function useRaceSound(gas: () => boolean): void {
 
   useEffect(() => {
     let frame = 0;
+    let pitch = 0;
+    const watch = cueWatch();
+    let previous = performance.now();
     const loop = (): void => {
       frame = requestAnimationFrame(loop);
       const running = useClient.getState().snapshot?.phase === 'running';
@@ -48,12 +52,37 @@ export function useRaceSound(gas: () => boolean): void {
       // The newest tick, not the interpolated one the scene draws: the pitch runs about a tick
       // ahead of the picture, which no ear can tell, and a frame does not sample the timeline twice.
       const car = running && slot >= 0 ? useRace.getState().model?.cars.get(slot) : undefined;
+      // The own car's flags, known through the countdown as well, so a launch boost held at the
+      // green light is not heard as a pickup; the cue itself sounds only while the race runs. Like
+      // the server's other answers it is put back by the render delay, so it lands with the picture.
+      const model = useRace.getState().model;
+      const own = slot >= 0 ? model?.cars.get(slot) : undefined;
+      const cues = watch(own?.flags, running);
+      if (cues !== 0) {
+        const delay = model === null || model === undefined ? 0 : renderDelay(model.tickMs) / 1000;
+        if (cues & BELL) synth.bell(delay);
+        if (cues & BONK) synth.bonk(delay);
+      }
       const ratio =
         car === undefined || (car.flags & FINISHED) !== 0
           ? -1
-          : Math.min(1, Math.abs(car.speed) / RACE.topSpeed);
-      if (ratio < 0) synth.engineOff();
-      else synth.engine(ratio, gasRef.current());
+          : Math.min(1, Math.abs(car.speed) / ARCADE.topSpeed);
+      const now = performance.now();
+      const dt = Math.min(100, now - previous);
+      previous = now;
+      if (ratio < 0) {
+        pitch = 0;
+        synth.engineOff();
+        return;
+      }
+      // Smooth uneven network ticks before selecting a gear, including on high-refresh displays.
+      pitch += (ratio - pitch) * (1 - Math.exp(-dt / 70));
+      synth.engine(
+        pitch,
+        gasRef.current(),
+        Boolean((car?.flags ?? 0) & FLYING),
+        Boolean((car?.flags ?? 0) & BOOST),
+      );
     };
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {

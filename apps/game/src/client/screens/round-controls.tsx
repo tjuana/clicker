@@ -30,6 +30,7 @@ export function RoundControls({
   onStop: () => void;
   onRestart: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<Action | null>(null);
 
   useEffect(() => {
@@ -61,40 +62,64 @@ export function RoundControls({
         gap: 6,
       }}
     >
-      {buttons.map(({ action, label, send }) => {
-        const sure = asking === action;
-        return (
-          <button
-            key={action}
-            type="button"
-            data-testid={`round-${action}`}
-            onClick={(event) => {
-              // A pointer's click, and any click that sends, lets go of focus: a button that kept it
-              // would answer the Space or Enter the player is driving or clicking with. Only a
-              // keyboard's own first press stays, so Enter can confirm on the same button.
-              if (event.detail > 0 || sure) event.currentTarget.blur();
-              if (!sure) {
-                setAsking(action);
-                return;
-              }
-              setAsking(null);
-              send();
-            }}
-            // A focused button turns Space into a click on keyup; the games own Space.
-            onKeyUp={(event) => {
-              if (event.code === 'Space') event.preventDefault();
-            }}
-            style={{
-              ...BUTTON,
-              border: `1px solid ${sure ? theme.gold : theme.border}`,
-              background: sure ? theme.gold : theme.surface,
-              color: sure ? theme.bg : theme.text,
-            }}
-          >
-            {sure ? strings.roundControls.sure : label}
-          </button>
-        );
-      })}
+      <button
+        type="button"
+        data-testid="round-menu"
+        aria-expanded={open}
+        aria-label={strings.roundControls.menu}
+        style={{
+          ...BUTTON,
+          minHeight: 44,
+          minWidth: 44,
+          alignSelf: 'flex-end',
+          background: theme.surface,
+          color: theme.text,
+          border: `1px solid ${theme.border}`,
+        }}
+        onClick={(event) => {
+          if (event.detail > 0) event.currentTarget.blur();
+          setAsking(null);
+          setOpen(!open);
+        }}
+      >
+        {open ? '×' : '•••'}
+      </button>
+      {open &&
+        buttons.map(({ action, label, send }) => {
+          const sure = asking === action;
+          return (
+            <button
+              key={action}
+              type="button"
+              data-testid={`round-${action}`}
+              onClick={(event) => {
+                // A pointer's click, and any click that sends, lets go of focus: a button that kept it
+                // would answer the Space or Enter the player is driving or clicking with. Only a
+                // keyboard's own first press stays, so Enter can confirm on the same button.
+                if (event.detail > 0 || sure) event.currentTarget.blur();
+                if (!sure) {
+                  setAsking(action);
+                  return;
+                }
+                setAsking(null);
+                setOpen(false);
+                send();
+              }}
+              // A focused button turns Space into a click on keyup; the games own Space.
+              onKeyUp={(event) => {
+                if (event.code === 'Space') event.preventDefault();
+              }}
+              style={{
+                ...BUTTON,
+                border: `1px solid ${sure ? theme.gold : theme.border}`,
+                background: sure ? theme.gold : theme.surface,
+                color: sure ? theme.bg : theme.text,
+              }}
+            >
+              {sure ? strings.roundControls.sure : label}
+            </button>
+          );
+        })}
     </div>
   );
 }

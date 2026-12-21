@@ -1,16 +1,17 @@
-import { TILE, TRACKS, TURN } from '@clicker/game';
-import { useLoader } from '@react-three/fiber';
 import { Component, type ReactNode, useEffect, useMemo } from 'react';
-import { BoxGeometry, type BufferGeometry, type Material, Mesh, Object3D } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ASSETS, GROUND_Y } from './race-look';
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  InstancedMesh,
+  MeshStandardMaterial,
+  Object3D,
+} from 'three';
+import { GROUND_Y } from './race-look';
 
-const MODELS = ['start-gate', 'viaduct-pier', 'facade-bay'].map(
-  (name) => `${ASSETS}/monolith/${name}.glb`,
-);
-
-/** Cosmetic downloads can fail independently of the road and the cars. */
+/** Scenery can fail independently of the road and the cars. */
 export class DecorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -23,95 +24,127 @@ export class DecorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
 }
 
-export function Monolith() {
-  const [gate, pier, facade] = useLoader(GLTFLoader, MODELS);
-  const meshes = useMemo(() => {
-    const track = TRACKS.temple;
-    if (!track || !gate || !pier || !facade) return [];
-
-    // The kit shares four materials by name. Bake the static placements into one draw per material.
-    const batches = new Map<string, { material: Material; geometries: BufferGeometry[] }>();
-    const add = (geometry: BufferGeometry, material: Material) => {
-      const batch = batches.get(material.name) ?? { material, geometries: [] };
-      batch.geometries.push(geometry);
-      batches.set(material.name, batch);
-    };
-    const pose = new Object3D();
-    const place = (model: Object3D, x: number, z: number, yaw: number, height = 1) => {
-      pose.position.set(x, GROUND_Y, z);
-      pose.rotation.y = yaw;
-      pose.scale.set(1, height, 1);
+// A fixed seed keeps the silhouette stable between rounds. All placements are outside the road.
+function buildStation() {
+  let seed = 716;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const rust = '#a8462c',
+    iron = '#33434a',
+    ice = '#e6f3fa',
+    pine = '#244443',
+    amber = '#ffad40';
+  const pose = new Object3D();
+  const material = new MeshStandardMaterial({ roughness: 0.91, flatShading: true });
+  function batch(geometry: BufferGeometry, capacity: number) {
+    const mesh = new InstancedMesh(geometry, material, capacity);
+    mesh.count = 0;
+    const put = (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      color: string,
+      angle = 0,
+    ) => {
+      if (mesh.count >= capacity) throw new RangeError('Scenery instance capacity exceeded');
+      pose.position.set(x, y + GROUND_Y, z);
+      pose.scale.set(w, h, d);
+      pose.rotation.set(0, angle, 0);
       pose.updateMatrix();
-      model.updateMatrixWorld(true);
-      model.traverse((node) => {
-        if (node instanceof Mesh && !Array.isArray(node.material)) {
-          add(
-            node.geometry.clone().applyMatrix4(node.matrixWorld).applyMatrix4(pose.matrix),
-            node.material,
-          );
-        }
-      });
+      mesh.setMatrixAt(mesh.count, pose.matrix);
+      mesh.setColorAt(mesh.count++, new Color(color));
     };
-
-    const { start } = track;
-    const heading = (start.heading / TURN) * 2 * Math.PI;
-    // Set the gate ahead of the grid so the full crossbeam is visible from the chase camera.
-    place(
-      gate.scene,
-      start.x / TILE + Math.cos(heading),
-      start.y / TILE + Math.sin(heading),
-      Math.PI / 2 - heading,
-    );
-    // The service viaduct runs parallel to the start straight, beyond its outer barrier.
-    const viaductX = -3.5;
-    for (const z of [-6, -2, 2]) place(pier.scene, viaductX, z, 0);
-    const concrete = batches.get('concrete');
-    if (concrete) {
-      const box = new BoxGeometry(2.55, 0.22, 12);
-      const deck = box.toNonIndexed().translate(viaductX, GROUND_Y + 3.18, -2);
-      box.dispose();
-      add(deck, concrete.material);
+    return { mesh, put };
+  }
+  const boxes = batch(new BoxGeometry(), 720);
+  const cones = batch(new ConeGeometry(0.5, 1, 7), 1800);
+  const drums = batch(new CylinderGeometry(0.5, 0.5, 1, 12), 140);
+  const box = boxes.put,
+    cone = cones.put,
+    drum = drums.put;
+  function spruce(x: number, z: number, h: number) {
+    box(x, h * 0.15, z, 0.045, h * 0.3, 0.045, iron);
+    for (let k = 0; k < 3; k++) {
+      const w = h * (0.42 - k * 0.075);
+      const y = h * (0.39 + k * 0.19);
+      cone(x, y, z, w, h * 0.53, w, k === 0 ? pine : '#385655', k);
+      cone(x, y + h * 0.059, z, w * 0.84, h * 0.45, w * 0.84, ice, k);
     }
-    // A short facade row in the infield to frame the entry to the first bend.
-    for (const z of [-3.1, 0.2]) place(facade.scene, 3.7, z, Math.PI / 2);
+  }
+  for (let i = 0; i < 200; i++) {
+    const side = i % 4;
+    const offset = 2.35 + random() * 4;
+    const x = side === 0 ? -offset : side === 1 ? 14 + offset : random() * 23 - 5;
+    const z = side === 2 ? -15 - offset : side === 3 ? 6 + offset : random() * 24 - 16;
+    spruce(x, z, 0.55 + random() * 1.65);
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = (i * Math.PI) / 16;
+    const x = 5 + Math.cos(a) * 22,
+      z = -4 + Math.sin(a) * 23;
+    const h = 2 + random() * 5;
+    cone(x, h * 0.32, z, 14, h, 12, '#718692', a);
+    cone(x, h * 0.58, z, 7.1, h * 0.52, 6.1, ice, a);
+  }
+  // District heating plant: a ribbed turbine hall, window bands and painted stacks.
+  function plant(x: number, z: number) {
+    box(x, 0.84, z, 3.3, 1.68, 2.3, '#695852');
+    box(x, 1.72, z, 3.45, 0.1, 2.46, ice);
+    for (const sign of [-1, 1]) {
+      box(x, 1.14, z + sign * 1.16, 3.28, 0.36, 0.05, iron);
+      for (let i = -5; i <= 5; i++) {
+        box(x + i * 0.29, 1.15, z + sign * 1.2, 0.22, 0.2, 0.04, i % 3 ? amber : '#819598');
+        box(x + i * 0.29, 0.82, z + sign * 1.18, 0.04, 1.64, 0.08, rust);
+      }
+    }
+    for (const dx of [-0.92, 0.1, 0.92]) {
+      const h = dx < 0 ? 4.4 : 3.5;
+      drum(x + dx, h / 2, z, 0.42, h, 0.42, rust);
+      for (let i = 0; i < 3; i++) drum(x + dx, h - 0.35 - i * 0.56, z, 0.43, 0.26, 0.43, ice);
+      drum(x + dx, h, z, 0.5, 0.12, 0.5, iron);
+      drum(x + dx, h + 0.1, z, 0.11, 0.12, 0.11, amber);
+    }
+  }
+  plant(-3.7, -8);
+  plant(3, -17);
+  plant(16, -4);
+  plant(5, 9);
+  for (const x of [-1.6, 1.65]) {
+    for (let i = 0; i < 9; i++) {
+      const z = 2 - i * 0.8;
+      if (x > 0 && z < -1.6) continue;
+      box(x, 0.39, z, 0.08, 0.78, 0.08, iron);
+      box(x, 0.75, z, 0.33, 0.07, 0.11, rust);
+      box(x, 0.83, z, 0.12, 0.1, 0.12, amber);
+    }
+    const length = x < 0 ? 6.6 : 3.4;
+    for (const dx of [-0.09, 0.09])
+      box(x + dx, 0.68, 2.05 - length / 2, 0.13, 0.13, length, dx > 0 ? rust : iron);
+  }
+  return [boxes.mesh, cones.mesh, drums.mesh];
+}
 
-    // A broken skyline outside the circuit gives the long straights a vanishing point.
-    for (const [x, z, h] of [
-      [-4, -13, 2.2],
-      [0, -19, 1.7],
-      [4, -14, 2.8],
-      [10, -15, 1.4],
-      [17, -10, 2.6],
-      [19, -5, 1.6],
-      [15, 2, 2.2],
-      [9, 8, 1.7],
-      [4, 12, 2.4],
-      [-2, 11, 1.3],
-      [-8, 4, 2],
-      [-8, -5, 1.5],
-    ] as const)
-      place(facade.scene, x, z, Math.atan2(x - 5, z + 2), h);
-
-    return [...batches.values()].map(({ material, geometries }) => {
-      const geometry = mergeGeometries(geometries);
-      for (const part of geometries) part.dispose();
-      const mesh = new Mesh(geometry, material);
-      mesh.receiveShadow = true;
-      return mesh;
-    });
-  }, [gate, pier, facade]);
+export function Monolith() {
+  const meshes = useMemo(buildStation, []);
   useEffect(
     () => () => {
-      // The materials belong to the GLTF loader cache and are reused on every race.
-      for (const mesh of meshes) mesh.geometry.dispose();
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      meshes[0]?.material.dispose();
     },
     [meshes],
   );
-
   return (
     <group dispose={null}>
       {meshes.map((mesh) => (
-        <primitive key={mesh.material.name} object={mesh} />
+        <primitive key={mesh.uuid} object={mesh} />
       ))}
     </group>
   );

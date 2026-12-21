@@ -10,6 +10,10 @@ describe('engine voice', () => {
     expect(engineVoice(0, true).rate).toBe(1);
   });
 
+  it('pulls away from idle without a pitch jump', () => {
+    expect(engineVoice(0.001, true).rate).toBeLessThan(1.01);
+  });
+
   it('rises with speed inside a gear', () => {
     const bands = [0, ...SHIFTS, 1];
     for (let g = 0; g < 4; g += 1) {

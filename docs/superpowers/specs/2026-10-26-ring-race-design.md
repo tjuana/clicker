@@ -238,7 +238,8 @@ What plan 11's review changed:
   the client builds the scene from the piece list; `carFlags(state, car)` reads the state's own
   track; `onField(car)` is the one test of whether a car takes part.
 - **A car that joined mid-race is in neither `full` nor `delta`** until the next race. One that
-  joins before the first tick takes the next spot on the grid (`RaceState.onGrid`) and races.
+  joins before the first tick takes the lowest grid place no car holds (`RaceState.onGrid`) and
+  races — not the place after the top slot, since the grid is shuffled (2026-12-21, plan 30).
 - **No race on screen yet.** The host cannot pick it; a room put into race mode shows a placeholder
   while it runs and the results as a table. A whole three-lap race through the room was not tested
   in workerd — it takes a minute of real time — and its "everyone finished" end is tested on the
