@@ -151,7 +151,7 @@ export function createShotEffects(
   function flash(x: number, z: number, tickS: number, now: number): void {
     const f = ROCKET.flash;
     for (let n = 0; n < f.count; n += 1) {
-      pools.sparks.spawn(x, ROAD_Y + 0.08, z, 0, 0, 0, f.ticks * tickS, f.size, now);
+      pools.sparks.spawn(x, ROAD_Y + f.height, z, 0, 0, 0, f.ticks * tickS, f.size, now);
     }
     for (let n = 0; n < f.sparks; n += 1) {
       const a = random() * 2 * Math.PI;

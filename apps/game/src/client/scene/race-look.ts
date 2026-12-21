@@ -158,7 +158,8 @@ export const ROCKET = {
   /** The reticle under the target: dots on a ring that shrinks over the flight, from the sparks pool. */
   reticle: { from: 0.34, to: 0.1, dots: 10, rate: 30, life: 0.075, size: 0.03, height: 0.02 },
   /** The hit: a flash of a few large additive puffs for `ticks`, and a burst of sparks. */
-  flash: { ticks: 6, count: 3, size: 0.6, sparks: 22, speed: 2.4 },
+  // `height` lifts the flash so the billboard's lower half is not cut off by the road.
+  flash: { ticks: 6, count: 2, size: 0.3, height: 0.16, sparks: 22, speed: 2.4 },
 };
 
 /**
@@ -173,7 +174,7 @@ export const CONFETTI = {
   count: 50,
   ticks: 9,
   life: 1.1,
-  size: 0.04,
+  size: 0.06,
   /** Per second: the share of its speed a piece keeps falls as exp(-drag * age). */
   drag: 7,
   /** Where pieces start above the road, tiles, and how fast they are tossed up, tiles a second. */

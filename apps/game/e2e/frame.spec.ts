@@ -9,8 +9,10 @@ import { type Browser, type BrowserContext, expect, type Page, test } from '@pla
  * collapsed to a point.
  */
 // Wheels and their shadows, turbine plumes and the pickup pads (one mesh for every kind) add four
-// draws; the gifts over the pads two (box and ribbon) and the snow one.
-const RACE_CALLS = 24;
+// draws; the gifts over the pads two (box and ribbon) and the snow one; the shots' rocket mesh and the
+// cracker's confetti pool two more. Both are drawn whatever is alive: the rocket keeps a hidden
+// instance, the pool collapses dead particles to points.
+const RACE_CALLS = 26;
 /**
  * The arena: 30 draws at most. Each is one of: the scene (grid, walls, bikes, the floor's plane,
  * four border boxes: 8), the floor's reflection (three's Reflector draws the arena again without
