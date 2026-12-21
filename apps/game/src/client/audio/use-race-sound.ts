@@ -105,7 +105,7 @@ export function useRaceSound(gas: () => boolean): void {
         const own = slotOf(useClient.getState().you);
         const delay = renderDelay(model.tickMs) / 1000;
         for (const event of events) {
-          if (event.slot !== own) continue;
+          if (!('slot' in event) || event.slot !== own) continue;
           // The crossing that ends the race reports lap `laps + 1`; the chord answers that one.
           if (event.type === 'lap' && event.lap <= model.laps) synth.lap(delay);
           if (event.type === 'finished') synth.finish(delay);

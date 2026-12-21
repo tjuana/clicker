@@ -1,4 +1,3 @@
-import { FINISHED } from '@clicker/game';
 import type { RaceDeltaMessage, RaceFullMessage } from '@clicker/protocol';
 
 /** Numbers per car in a delta: slot, x, y, heading, speed, lap, flags. */
@@ -62,8 +61,7 @@ export function fromFull(full: RaceFullMessage): RaceModel {
       heading: car.heading,
       speed: car.speed,
       lap: car.lap,
-      // A full says nothing of grass or contact: the next delta does.
-      flags: car.finish !== null ? FINISHED : 0,
+      flags: car.flags,
     });
   }
   return {

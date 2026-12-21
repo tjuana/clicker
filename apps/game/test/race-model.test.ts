@@ -118,7 +118,9 @@ function fullOf(slots: number[]): RaceFullMessage {
       finish: slot === 5 ? 9 : null,
       best: null,
       lapStart: 0,
+      flags: slot === 5 ? 1 | 256 : slot === 1 ? 2 : 0,
     })),
+    shots: [],
   };
 }
 
@@ -147,9 +149,9 @@ describe('applyDelta', () => {
     expect(result?.model.cars.get(3)).toMatchObject({ x: 5, speed: 7 });
   });
 
-  it('takes the finish from the full as a flag', () => {
-    expect(fromFull(fullOf([5, 1])).cars.get(5)?.flags).toBe(1);
-    expect(fromFull(fullOf([5, 1])).cars.get(1)?.flags).toBe(0);
+  it("takes each car's flags from the full", () => {
+    expect(fromFull(fullOf([5, 1])).cars.get(5)?.flags).toBe(257);
+    expect(fromFull(fullOf([5, 1])).cars.get(1)?.flags).toBe(2);
   });
 
   it('drops a car the delta no longer lists', () => {

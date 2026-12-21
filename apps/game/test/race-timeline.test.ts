@@ -30,7 +30,9 @@ function full(slots: number[], tick = 0): RaceFullMessage {
       finish: null,
       best: null,
       lapStart: 0,
+      flags: 0,
     })),
+    shots: [],
   };
 }
 
