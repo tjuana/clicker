@@ -35,6 +35,7 @@ import {
 import { useRace } from '../race/store';
 import type { Sample } from '../race/timeline';
 import { useClient } from '../store';
+import { Gifts } from './gifts';
 import { carYaw } from './race-cars';
 import { CAR, ROAD_Y } from './race-look';
 
@@ -185,6 +186,7 @@ export function FlightPads({ id }: { id: TrackId }) {
       {PAD_KINDS.map((kind) => (
         <PadSet key={kind} id={id} kind={kind} layout={layout[kind]} />
       ))}
+      <Gifts id={id} layout={layout} />
     </>
   );
 }
