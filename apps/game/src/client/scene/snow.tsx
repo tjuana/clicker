@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, Vector3 } from 'three';
 
 /** In tiles and seconds. The box is centred on the camera; a flake that leaves it comes back. */
-const SNOW = { count: 3000, box: [8, 4, 8] as const, fall: 0.35, drift: 0.12, size: 0.01 };
+const SNOW = { count: 3000, box: [8, 4, 8] as const, fall: 0.35, drift: 0.12, size: 0.02 };
 
 const vertexShader = /* glsl */ `
   uniform float time;
