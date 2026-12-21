@@ -270,3 +270,48 @@ export const DECK: readonly PadKind[] = [
   drives.
 - [ ] Review (`review-and-merge`), README (pickups, protocol 9), spec status, merge `--no-ff` into
   `main` and push on the owner's go, on 2026-12-22.
+
+---
+
+## Progress — where reality changed the plan (2026-12-21)
+
+All of Tasks 1–9 landed through the two lanes; Task 10's checks ran in the main session.
+
+- **Task 1.** Adding `ramp` and `cracker` to `PadKind` broke the client's typecheck in three
+  places; Task 1 put placeholder colours there, replaced in Task 5. The deck test needed twelve
+  periods, not six, to hold enough 18-spawn windows on the Ring.
+- **Task 2.** The 6 642-unit jump holds on an axis only; on a diagonal straight the per-axis
+  truncation shortens it by about 26 units, and the test asserts the truncated vector. Only Temple
+  piece 12 holds a whole jump at top speed; a probe of every pad, lane and three speeds found no
+  wall contact in the air on the Temple and 3 of 54 take-offs on the Ring touching a wall on their
+  last one or two airborne ticks, every one landing on the road.
+- **Task 3.** Laps and finishes are now settled before the rocket's arrivals and locks, as the
+  spec orders: before, a car crossing the line was ranked a lap behind on that tick, and a car
+  finishing that tick could still be targeted. Flight's countdown moved after the resolution, like
+  the jump's, so a flyer's last airborne move dodges.
+- **Task 4.** Oil now resolves after the crackers, in its own stage, so an oil taker is not immune
+  before a cracker on the same tick looks at it. The coincident-centre branch of the shove is
+  unreachable through `stepRace` (the bump separates such cars first) and is kept for determinism.
+- **Tasks 5–6.** `createLandingGear` moved to `scene/landing-gear.ts` so a test can import it;
+  `gear.update` takes the render tick. `PAD_COLOR` is gone: pads and gifts share `GIFT_COLOURS`.
+- **Tasks 7–8.** One commit for both. Confetti needed a pool of its own (five colours), so a race
+  frame is 26 calls on the Ring (24 + rocket mesh + confetti pool) and 28 in `measure` on the Temple.
+  Rocket smoke comes from the dust pool and is tan.
+- **Task 9.** The HUD does have a speed display ("SPEED nn%"); the incoming symbol sits beside it, as
+  the spec says. The plan's "no speed display" was wrong.
+- **Review (Opus, read-only).** No rules defect. Fixed, each with a test that failed first:
+  R1 a backlog of effects and sounds after a hidden tab (stale events dropped, cues not gathered
+  while hidden); R2 the incoming symbol ran four ticks ahead of the picture; R3 a jump seen before
+  the clock started gave a NaN pitch and no arc; R4 `-0` from a head-on wall hit; R5 a race ended by
+  its deadline kept its rockets. Two spec divergences (finishers keep a running effect; a reset's last
+  move rejoins the bumps) were settled in the spec as the behaviour they describe.
+- **Found on screen.** The spec's 1 536-unit jump peak rose above the chase camera (0.29) into the
+  sky; the peak is 0.2 tile and the camera rises half as much with a jumper it follows.
+- **Balance** (18 bots, seeds 1–20, Classic / Grip): Ring resets per race 38 / 37 on `100bc87` →
+  9.6 / 8.3; Temple 12 / 9.6 → 4.2 / 3.8; every car finished in every race; no loss of control
+  inside an immunity window; about 31 jumps and 16 crackers a race on the Ring.
+- **GPU** (`measure`, race of twenty on the Temple, alternated, mean of two run medians): dpr 1
+  1.56 → 1.58 ms, dpr 2 2.72 → 2.82 ms; within +0.3 / +0.5.
+- **Checks.** Rules 700, protocol 146, app 484; e2e frame and race 9 passed, 1 skipped. Rehearsal on
+  `vite preview` with 17 socket players, 2 bots and a browser: 20 listed, 20 result rows, every flag
+  seen including the jump, 3 rockets all hits, 5 crackers, longest delta gap 254 ms, no errors.
