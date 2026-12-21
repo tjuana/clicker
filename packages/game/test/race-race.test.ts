@@ -45,7 +45,7 @@ function run(state: RaceState, ticks: number): RaceState {
 }
 
 it('a pad grants three seconds of flight and cannot refresh while parked on it', () => {
-  const start = placed(1, (track.pieces[1]?.length ?? 0) / 2);
+  const start = placed(1, (track.pieces[1]?.length ?? 0) / 2, { lap: 1 });
   const active = run(start, 3 * RACE.ticksPerSecond);
   expect(carFlags(active, active.cars[0] as Car) & FLYING).toBe(FLYING);
   const ended = run(active, 1);
@@ -473,16 +473,16 @@ describe('arcade race', () => {
     expect(alongAfter(v, GAS, ARCADE, ARCADE.topSpeed)).toBe(246);
   });
   it('turbo exceeds road speed and fades back to the normal limit', () => {
-    const s = advance(pad(3, 0, { speed: 240, keys: GAS }), 10);
+    const s = advance(pad(3, 0, { speed: 240, keys: GAS, lap: 1 }), 10);
     expect(s.cars[0]?.speed).toBeGreaterThan(ARCADE.topSpeed);
     expect(advance(s, 55).cars[0]?.boostTicks).toBe(0);
   });
   it('oil cancels turbo and cuts speed, unless airborne', () => {
-    const car = advance(pad(6, 700, { speed: 100, boostTicks: 3 })).cars[0];
+    const car = advance(pad(6, 700, { speed: 100, boostTicks: 3, lap: 1 })).cars[0];
     expect(car?.boostTicks).toBe(0);
     expect(car?.speed).toBeLessThan(51);
     expect(car?.oilTicks).toBeGreaterThan(0);
-    expect(advance(pad(6, 700, { flightTicks: 10 })).cars[0]?.oilTicks).toBeFalsy();
+    expect(advance(pad(6, 700, { flightTicks: 10, lap: 1 })).cars[0]?.oilTicks).toBeFalsy();
   });
   it('recovers the nearest rival without restarting the race or losing a lap', () => {
     const state = pad(11, -650, { lap: 2 });
@@ -562,4 +562,32 @@ describe('multiplayer race feedback', () => {
       expect(turn(BRAKE)).toBeGreaterThan(turn(GAS));
     }
   });
+});
+
+describe('the grid before the start line', () => {
+  for (const config of [ARCADE, ARCADE_GRIP])
+    for (const id of ['ring', 'temple']) {
+      it(`${id} ${config.handling}: no car collects a pickup before it crosses the line`, () => {
+        const road = buildTrack(TRACKS[id] as TrackData);
+        const bad: number[] = [];
+        for (let seed = 1; seed <= 200; seed++) {
+          const cars = Array.from({ length: 20 }, (_, slot) => newCar(slot, `p${slot}`, false));
+          const start = startRace(
+            { ...emptyRace(id, 1, cars, config.handling), padSeed: seed },
+            road,
+            config,
+          );
+          const after = stepRace(start, road, config).state;
+          const hit = after.cars.some(
+            (car) =>
+              (car.flightTicks ?? 0) > 0 ||
+              (car.oilTicks ?? 0) > 0 ||
+              (car.resetTicks ?? 0) > 0 ||
+              (car.boostTicks ?? 0) > BONUS.launchCap,
+          );
+          if (hit) bad.push(seed);
+        }
+        expect(bad).toEqual([]);
+      });
+    }
 });

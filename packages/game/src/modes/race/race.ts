@@ -254,7 +254,10 @@ export function stepRace(
     if (
       Math.abs(moved.along - length / 2) <= PAD_HALF_LENGTH &&
       car.finish === null &&
-      !car.resetTicks
+      !car.resetTicks &&
+      // Behind the start line (lap 0) is the grid: on the Ring its back rows stand inside a pad's
+      // area, and a pickup there would be taken before the car has moved.
+      car.lap > 0
     ) {
       const dynamic = state.padSeed !== undefined && config.arcade;
       const drop = dynamic ? pickup(track.id, moved.piece, state.padSeed ?? 0, tick) : null;
