@@ -30,7 +30,8 @@ S / ↓ brake, A / D or the arrows steer; on a phone, drag the stick up for gas,
 circle at speed and Grip lets the tyres slide. Starting positions are shuffled each race and the
 rear rows get a short launch boost. Temporary pads change lanes and type during the race. Green
 gives turbo, blue flies over other cars, orange spills oil and red flips a nearby rival ahead.
-The lobby and race count connected people separately from bots. The star marks the fastest lap.
+Dressed for Christmas: every pad carries a gift in its colour, snow falls, and a sleigh bell rings when you
+take one. Pads work only once you have crossed the start line. The lobby and race count connected people separately from bots. The star marks the fastest lap.
 
 In any scene, **P** shows what a frame costs: frame time (with a count of the slow frames among the last 120), GPU and CPU milliseconds, draw calls,
 triangles and the canvas size. On a phone open the game with `?meter=1` (`?meter=0` hides it again).
