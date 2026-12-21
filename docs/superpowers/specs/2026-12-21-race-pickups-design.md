@@ -1,0 +1,273 @@
+# Race pickups — design
+
+**Date:** 2026-12-21. **Status:** for review. **Branch:** `docs/race-pickups-spec`.
+
+## Why
+
+Eighteen colleagues on laptop keyboards, up to two bots, several Christmas races in a row.
+On the Ring, 18 bots already suffer about 40 rocket resets in three laps. Give a driver a way
+over the pack, a reason to watch the next lane and time to see a shot coming. Let them drive
+most of the lap even if everyone behind them takes the same gift.
+
+## What
+
+Keep the [Christmas race](2026-12-21-christmas-race-design.md) at `100bc87` as the base.
+Both arcade handlings get the same deal. One tile is 4,096 units. All times below are in
+30 Hz race ticks. A pickup at tick T takes effect immediately in the picture and governs the
+next N moves, T+1 through T+N inclusive.
+
+### 1. Ramp
+
+Drive onto the striped wedge to jump for **27 ticks**. Keep the signed speed and heading at
+take-off. Travel along the nose, with the usual fixed-point rounding on each move. At 246 units
+per tick that is 6,642 units on an axis, just over 1.62 tiles. A slow approach gives a short jump.
+Grip drops its sideways slide at take-off and resumes with velocity along the landing heading.
+Clear steer and turn. Ignore all keys, acceleration, drag and grass in the air. Keep the track
+walk and wall response on every move, including any heading and speed correction from a wall.
+
+Pass over every car without touching it. Neither shot can hit. A boost keeps counting down,
+even if it expires in the air. Keep the take-off speed until a wall or landing, then resume
+normal driving with the remaining boost. Flight stays steerable for 90 ticks. Neither form
+of airtime can start during the other.
+
+### 2. Cracker
+
+Cross the pad to fire once at the taker's post-bump centre. The taker keeps driving. Of the
+other vulnerable cars within **6,144 units** inclusive, hit the nearest **two** by squared
+centre distance, then lower slot. The cap keeps a single gift from stopping a whole row.
+
+Each victim spins for **20 ticks** as on oil. Clear boost, halve speed and both Grip velocity
+components once, truncating towards zero, and suppress keys for all 20 moves. Shove the car
+away from the blast by **2,458 units over the first 9 moves**. Record the displacement vector
+once. Divide each centre difference times 2,458 by the integer square root of squared distance
+and truncate towards zero. For coincident centres use the positive x axis for the higher slot,
+negative x for the lower. For distances below 64 units use that same fallback to avoid large
+rounding errors.
+
+On move k apply the difference between the cumulative fractions k/9 and (k−1)/9 of each
+component, truncating each cumulative value towards zero. Add it before drive, independently
+of engine velocity. Count crossings from the original piece through drive, wall correction and
+bump together. Walls absorb blocked displacement. Never bank the remainder for another push.
+
+### 3. Snowball
+
+Take a white gift to roll for **120 ticks** with normal keys, speed and walls. A second ball
+refreshes to 120. Keep boost. While rolling, ignore oil and enemy attacks. A flight or ramp
+pad trades the ball for airtime. The timer never pauses.
+
+Use the existing two capsule passes. Record touch in both directions but suppress separation
+and the rear speed cap for the whole pair whenever a ball is involved. Two balls pass through
+one another intact. On the first move with a new vulnerable contact, hit **one** rival, lowest
+slot among new contacts from either pass. Use the cracker spin and shove from the ball's
+post-bump centre. Break the ball on that successful ram. A protected contact, a continued
+overlap or an incoming shot does not break it. A ball collected after a bump cannot turn that
+bump into a ram. On the following move ordinary collision rules resume for a broken ball.
+
+### 4. Visible rockets and icicles
+
+- **Rocket.** On entry launch at the nearest vulnerable rival strictly ahead by race progress,
+  at most 12,288 units ahead, lower slot on a tie. Fly for **12 ticks**.
+- **Icicle.** On entry mark the leader among unfinished on-field racers past the line, or
+  second place if the taker leads. Use progress then lower slot. Drop after **18 ticks**,
+  at any range. If that particular rival is protected, waste the gift. Never work down the field.
+
+Both leave the shooter driving unchanged. No valid lock means no shot. Allow one pending shot
+per target across both kinds. Rockets skip reserved targets. A reservation gives no protection
+against a ram or blast. Lock the slot once. Passing, a change of leader, distance and the shooter
+finishing do not change it. No interception by cars or walls.
+
+At T+12 or T+18, after that move's pads, check the target again. A jump or flight taken even
+on that tick dodges. A missing, finished, on the grid (lap zero or below), rolling or otherwise
+protected target makes the shot miss. Never retarget. A hit stops and flips the victim for
+**30 ticks**. Zero speed, both velocity components, turn, steer and boost. Use today's reset
+and realign to the track at the end. Cancel outstanding shots at race end.
+
+## Who can be hit, and in what order
+
+**One loss of control per numbered lap per car**, including self-inflicted oil. Record the
+spent laps as three bits per car. Going backwards and recrossing never refunds a bit. A spin
+or reset at T also protects through T+80 or T+90 respectively, giving 60 further ticks of
+protection after controls return, even across the line. The first possible next hit is T+81
+or T+91 on an unspent lap. Protection blocks oil, shoves, spins and resets together. It leaves
+ordinary bumps and beneficial pads working. At 18 cars the ceiling is 54 losses of control
+over three laps, shared by all hazards. The rehearsal below sets a tighter target for resets.
+
+1. Drive and bump from the same starting picture. Exclude jump, flight and reset for their
+   entire last move too. Keep the existing touch mask from before bump to identify new pairs.
+   Settle crossings and finishes for everyone before awarding anything. Finished cars cruise
+   as today, lose pickup effects and cannot deal or receive new hits. Cars outside the field
+   and cars at lap zero or below cannot collect, ram, fire or be hit.
+2. Sample the live pad under each centre after bump. Keep today's inclusive half-length 1,024
+   and half-width 778. A pad is shared. Only entry counts. Update the occupancy latch even
+   on the grid, during recovery, spin and in the air. A hidden pad clears it. Landing or
+   regaining control on a pad gives nothing until the car leaves and enters a live pad again.
+   A car that began the move in reset, spin, flight or jump cannot collect on that move.
+3. Apply boost, flight, ramp and ball entries first. A taker who goes airborne escapes even a
+   pending ram. Resolve new rams, then crackers, oil, arriving shots, then new locks. Within
+   each stage use ascending source slot, then target slot for simultaneous arrivals. Check
+   vulnerability again after each hit. Each blast chooses from the remaining vulnerable cars.
+   Entries already earned still fire even if their owner gets hit that tick. A ball traded
+   for air cannot ram. A refreshed existing ball can ram and break.
+4. Retire expiring effects after resolution, without decrementing fresh grants. Thus the last
+   airborne move dodges and the last rolling move can ram. Clear timers, masks, latches,
+   shoves and shots on a new grid. Freeze results and clear transient effects at race end.
+
+Keep integer state on the stepped copies only, including zero without a negative sign.
+Reuse the contact masks. Compute progress once per car when targeting needs it. Scan at most
+19 rivals per actual blast or lock, with two nearest candidates kept for a blast. No second
+collision search, per-car tuning copies, wall clock or unseeded draws.
+
+## The deal
+
+One shared deck per track. Counts are exact over **18 consecutive scheduled spawns** in
+chronological order, including spawns hidden again before a driver arrives.
+
+| Track | Straights | Boost | Ramp | Flight | Oil | Rocket | Cracker | Snowball | Icicle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Temple | 8 | 4 | 3 | 3 | 2 | 1 | 2 | 2 | 1 |
+| Ring | 6 | 4 | 3 | 3 | 2 | 1 | 2 | 2 | 1 |
+
+Keep the straight lists, stagger, 270-tick period, 234 live ticks, 36 hidden ticks and existing
+three-lane draw (Temple 0 or ±1,550, Ring 0 or ±720). Keep its random stream independent.
+Give one of the proposed rocket places to boost so the two kinds of reset together occupy
+only two places.
+
+Read the deck in this order, wrapping after the last entry.
+
+- Boost, rocket, ramp, snowball, flight, cracker.
+- Boost, oil, ramp, boost, icicle, flight.
+- Snowball, cracker, boost, ramp, oil, flight.
+
+Draw one rotation with `randomBelow` from `padSeed` over the **deck length**. For straight
+index i (zero based in today's list), count N and today's local epoch e, advance from that
+rotation by e × N − i places, wrapping negative indices too. The minus sign follows the
+stagger, since the highest index respawns first after index zero. This also deals the partial
+wave at tick zero. Both tracks reach every card. A given straight need not see every kind.
+Keep `pickup`, `padLayout` and `layoutTick` in agreement at the render tick.
+
+## Protocol 9
+
+Bump `PROTOCOL_VERSION` to 9 for the first cut. Version 8 tabs get the existing reload prompt.
+Keep the seven numbers per car and the existing events. Add these bits to `carFlags` and
+send the complete flags on each car in `full` too.
+
+| Bit | Meaning | What needs it |
+| ---: | --- | --- |
+| 256 | Jumping | Draw a short arc distinct from steerable flight. |
+| 512 | Rolling | Keep the shell visible until expiry, trade or impact. |
+| 1024 | Protected by lap or timer | Show why an attack passes through a grounded rival. |
+
+Reuse 64 for all spins and 128 for both resets. A shove is already in the positions.
+Add four race events, timed by the enclosing delta tick.
+
+- **jump** carries slot and landing tick to phase the arc and its landing cue.
+- **burst** carries kind (cracker or ram), source slot, centre x and y and victim slots
+  (zero to two for a cracker, one for a ram). A flag cannot locate a blast that hit nobody
+  or distinguish a broken ball from expiry.
+- **shot** carries kind, source and target slots, launch x and y, launch tick and due tick.
+  The target slot and launch tick identify the shot. Start the trail and warning together.
+- **arrival** carries that identity, outcome (hit or miss) and end x and y. Use the last known
+  centre for a removed target. End the trail even on a miss. An arrival precedes any new
+  shot for the same slot.
+
+Persist active shots with their last target centres, jump timing, ball expiry, shove vector
+and phase, spent laps and protection deadline in `RaceState`. Default absent additions in
+older stored rooms to empty or zero. Include active shot records and active jump timings
+in `full`. A rolling shell needs only its flag and the render clock. On resync replace
+transients, draw at the current phase and suppress past sounds. Clear the queue on round
+change. The rules produce outcomes, the Durable Object persists and forwards them, and
+the client queues `onRaceEvents` against the same delayed tick as the cars. The four ticks
+of render delay are part of playback, never extra travel time.
+
+## Look and sound
+
+Everyone sees the same silhouettes. Keep names and the own-car marker above effects.
+Keep the gold ribbon and match each gift to its pad. Size the atlas and shader from the
+actual number of kinds. Draw the wedge as a striped perspective graphic in its pad cell.
+
+| Gift | Seen by everyone | Heard only by the player involved |
+| --- | --- | --- |
+| Yellow ramp, double chevron | Pitch up then down, parabolic lift peaking at 1,536 units, ground shadow and 6 ticks of dust on landing | Jumper hears a thud on landing |
+| Magenta cracker, star | 9-tick expanding ring of confetti to the blast radius, victims skid | Taker hears a pop, victims a skid |
+| White ball, spiral | Rolling open bands around the car, 6-tick spray on a ram | Owner hears a crunch on break, victim a skid |
+| Red rocket, arrow | Bright nose with a short tail from launch to the moving target | Shooter hears a zip |
+| Cyan icicle, diamond | Diamond over the target drops from 4,096 units above it | Shooter hears a chime |
+
+Both shots put a shrinking reticle under the target. For the own target also flash the
+corresponding symbol beside the speed display and whistle from launch through arrival.
+Show a 6-tick flash and play the victim's existing bonk on hit. Fade misses over 3 ticks
+in silence. A thin silver ring means protected. Keep the existing boost and flight bell.
+No crowd audio, countdown sounds, screen shake or full-screen flashes. Give a warning
+priority over pickup sounds and play at most one impact sound per player per tick.
+
+Use **one extra draw call** for all cuts. Batch the new effects as single-sided instanced
+quads with one atlas and material, including the ball bands and protection rings. Reserve
+one transparent dummy instance in that batch, the pad mesh and both gift meshes even
+when empty. Keep the batches in the draw list regardless of frustum. Use existing car
+transforms for pitch and lift. Keep the HUD symbol outside WebGL.
+
+## Cut order
+
+Budget 1–1½ days including review and rehearsal. Take the common deal, protection, protocol
+bump and frame checks with the first gift. Replace every omitted new card in place with
+boost. Until visible rockets ship, resolve rockets immediately in the lock stage with the same targeting and protection.
+
+1. **Ramp.** The first cut gives a clean escape with no extra attack.
+2. **Visible rocket.** Spend the next slot making an existing reset readable.
+3. **Cracker.** Add a capped bounce once both handlings pass the shove tests.
+4. **Snowball.** Cut this before risking a regression in the two collision passes.
+5. **Icicle.** Cut first if review or rehearsal time slips.
+
+Each cut can ship alone with the common changes. Either projectile brings the shared shot
+clock and events. Either bounce brings the shared shove and burst. Omit unused events
+and bits. Select one build before deploying version 9. Rehearse exactly that build.
+
+## Acceptance
+
+Write each regression test first and show it failing against the missing behaviour or
+the defect it guards. Run `pnpm check`, `pnpm typecheck`, `pnpm test`, the local race
+end-to-end test and `apps/game/e2e/frame.spec.ts`.
+
+- On both tracks verify all 18 counts across epoch boundaries, negative starting offsets,
+  ticks 233/234 and 269/270 in local phase, lane agreement and late layout reconstruction.
+  Check every single-gift cut. Replay frozen input twice and reverse car storage order.
+  Compare results by slot. Both handlings keep integer state and leave inputs untouched.
+- Test the full Ring grid, crossing backwards and forwards, a finish on impact, a pad under
+  each airborne state, landing inside it, leaving and re-entering, and the last protected
+  tick. Check jump distance, keys, walls, boost expiry, Grip landing and normal flight.
+- Test radius 6,144 versus 6,145, three tied rivals, coincident centres, signed displacement
+  totals after nine moves, walls and a shove across the line. Check both capsule passes,
+  sustained contact, two balls, simultaneous rams and a refresh on expiry.
+- Test gaps 0, 1, 12,288 and 12,289, leader firing, protected second place, duplicate locks,
+  a lead change, shooter finishing, last-tick dodge, oil and blast on arrival, and exact
+  reset and immunity boundaries. Restore the room mid-shove, jump, roll and shot. Match
+  uninterrupted replay. Check full and delta round trips, version 8 reload and no duplicate
+  whistle or landing on resync.
+- Run 18 bots on the Ring for seeds 1 through 20, using each seed for both race and pad
+  seed, separately for Classic and Grip. Record resets, spins and finishes against the base.
+  Require at most **25 resets per race on average** per handling, zero repeated losses on
+  a numbered lap and no decrease in total finishers. If a cut fails, remove it and rerun.
+- Assert **25 draw calls** in empty, hidden-pad and overlapping-effect frames with 18 and
+  20 cars. On the same M2, browser and 1,280 × 720 CSS viewport, compare production builds
+  against `100bc87` on each track at dpr 1 and 2. Warm up 300 frames, then capture 1,800
+  valid GPU samples per case with the frame meter. Median and p95 must each stay within
+  **+0.3 ms at dpr 1** and **+0.5 ms at dpr 2** of their matching baseline. Record both
+  values and screenshots at both densities. No fps proxy.
+
+### Rehearsal with 18 players
+
+- [ ] Use `vite build` and `vite preview` with a test room, 17 driving WebSocket clients
+      adapted from `bench/load.mjs` and one keyboard browser. Check 18 names, no bots,
+      shuffled grid, silent countdown and no grid pickup.
+- [ ] Run Temple Classic, Ring Grip, then Temple Classic back to back in the same room.
+      Exercise every shipped gift, a hit and a dodge for each delayed shot, a crowded
+      landing and a reconnect during an effect. Check the warning belongs to the target.
+- [ ] Check 18 result rows each time, fresh effects and grid on restart, no console errors
+      or freezes longer than one second. Repeat one Ring start with two bots added.
+- [ ] Have the owner drive for ten minutes and approve the cut. Deploy before retro day
+      only with the owner's go. A push to `main` restarts all rooms. Never deploy during play.
+
+## Out of scope
+
+Inventory, fire buttons, bot routing to gifts, position-weighted deals, new tracks, changes
+to non-arcade presets, prediction, jitter buffering, awards and deployment from this branch.
