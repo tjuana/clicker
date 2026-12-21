@@ -207,7 +207,7 @@ export function stepRace(
     }
   }
   // Two tunings for the whole tick, not one copy of the config per boosted or flying car per tick:
-  // a full grid on a pad is up to twenty copies, ten times a second, for objects that never differ.
+  // a full grid on a pad is up to twenty copies, thirty times a second, for objects that never differ.
   const boostedConfig = {
     ...config,
     topSpeed: Math.round(config.topSpeed * BONUS.boostFactor),
