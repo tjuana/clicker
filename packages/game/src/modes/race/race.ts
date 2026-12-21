@@ -260,13 +260,14 @@ export function stepRace(
   // Whether each car began its move out of control or in the air: such a car collects nothing on
   // that move, even though the occupancy latch still follows it.
   const blind = new Uint8Array(live.length);
-  // Cars that began the move in the air: their jump counts down after this tick's resolution.
-  const jumping = new Uint8Array(live.length);
+  // Cars that began the move in the air (1 a jump, 2 a flight): their timer counts down after this
+  // tick's resolution, so the last airborne move still dodges a shot and a grant is never counted.
+  const aloft = new Uint8Array(live.length);
   const reset = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
     blind[i] = car.resetTicks || car.oilTicks || car.flightTicks || car.jumpTicks ? 1 : 0;
-    jumping[i] = car.jumpTicks ? 1 : 0;
+    aloft[i] = (car.jumpTicks ? 1 : 0) | (car.flightTicks ? 2 : 0);
     if (car.resetTicks) {
       car.resetTicks--;
       if (!car.resetTicks) {
@@ -304,7 +305,6 @@ export function stepRace(
     const moved = walk(track, car.piece, car.x, car.y);
     car.piece = moved.piece;
     const length = track.pieces[moved.piece]?.length ?? 0;
-    if (car.flightTicks) car.flightTicks--;
     let inside = false;
     if (
       Math.abs(moved.along - length / 2) <= PAD_HALF_LENGTH &&
@@ -387,10 +387,12 @@ export function stepRace(
     }
   }
 
-  // After the rockets: a car's last move in the air still dodges one. A jump granted this tick
+  // After the rockets: a car's last move in the air still dodges one. A timer granted this tick
   // is not counted down, so it lasts exactly its moves.
   for (let i = 0; i < live.length; i += 1) {
-    if (jumping[i]) (live[i] as Car).jumpTicks = ((live[i] as Car).jumpTicks ?? 1) - 1;
+    const car = live[i] as Car;
+    if ((aloft[i] as number) & 1) car.jumpTicks = (car.jumpTicks ?? 1) - 1;
+    if ((aloft[i] as number) & 2) car.flightTicks = (car.flightTicks ?? 1) - 1;
   }
 
   const changes: RaceChanges = {
