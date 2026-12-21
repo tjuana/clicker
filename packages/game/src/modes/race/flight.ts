@@ -2,6 +2,7 @@ import { randomBelow } from '../cycles/random';
 import { TILE } from './fixed';
 
 export const FLYING = 16;
+export const JUMPING = 256;
 export const PAD_HALF_LENGTH = TILE / 4;
 export const PAD_HALF_WIDTH = Math.round(TILE * 0.19);
 
@@ -25,10 +26,18 @@ export const BONUS = {
   period: 270,
   hidden: 36,
   range: 3 * TILE,
+  jumpTicks: 27,
+  spinTicks: 20,
+  immuneTicks: 60,
+  rocketTicks: 12,
+  blastRadius: 6144,
+  blastVictims: 2,
+  shove: 2458,
+  shoveTicks: 9,
 };
-// The order the pads are checked in. Boost, oil and rocket pads exist only as `pickup` deals them;
+// The order the pads are checked in. Every kind but flight exists only as `pickup` deals it;
 // the fixed table above is the flight pads of the non-arcade presets.
-export const PAD_KINDS = ['flight', 'boost', 'oil', 'rocket'] as const;
+export const PAD_KINDS = ['flight', 'boost', 'oil', 'rocket', 'ramp', 'cracker'] as const;
 export type PadKind = (typeof PAD_KINDS)[number];
 
 // Each straight has its own phase. Both the renderer and server can reconstruct
@@ -37,14 +46,26 @@ const straights: Record<string, readonly number[]> = {
   temple: [0, 3, 5, 8, 10, 12, 14, 18],
   ring: [1, 3, 6, 8, 9, 11],
 };
-const rewards: readonly PadKind[] = [
+// Plan 31's deck (spec, "The deal"): read in this order, so every 18 consecutive spawns on a
+// track hold exactly these counts. The spec's snowball and icicle cards are boost until they ship.
+export const DECK: readonly PadKind[] = [
+  'boost',
+  'rocket',
+  'ramp',
   'boost',
   'flight',
+  'cracker',
   'boost',
   'oil',
-  'flight',
-  'rocket',
+  'ramp',
   'boost',
+  'boost',
+  'flight',
+  'boost',
+  'cracker',
+  'boost',
+  'ramp',
+  'oil',
   'flight',
 ];
 export function pickup(id: string, piece: number, seed: number, tick: number) {
@@ -55,17 +76,19 @@ export function pickup(id: string, piece: number, seed: number, tick: number) {
   if (clock % BONUS.period >= BONUS.period - BONUS.hidden) return null;
   const epoch = Math.floor(clock / BONUS.period);
   const wave = randomBelow(seed ^ Math.imul(epoch + 1, 0x27d4eb2d), choices.length);
-  const kind = rewards[(i + wave.value) % choices.length] as PadKind;
   const lane = randomBelow(wave.seed ^ Math.imul(piece + 1, 0x45d9f3b), 3).value - 1;
-  return { kind, lateral: lane * (id === 'temple' ? 1550 : 720) };
+  const count = choices.length;
+  const rotation = randomBelow(seed, DECK.length).value;
+  // Straight i's boundaries fall in the order 0, N-1, ..., 1, so card e*N - i makes consecutive
+  // spawns take consecutive cards (spec, "The deal").
+  const card = (((rotation + epoch * count - i) % DECK.length) + DECK.length) % DECK.length;
+  return { kind: DECK[card] as PadKind, lateral: lane * (id === 'temple' ? 1550 : 720) };
 }
 export function padLayout(id: string, seed: number, tick: number) {
-  const pads: Record<PadKind, Record<number, number>> = {
-    boost: {},
-    flight: {},
-    oil: {},
-    rocket: {},
-  };
+  const pads = Object.fromEntries(PAD_KINDS.map((kind) => [kind, {}])) as Record<
+    PadKind,
+    Record<number, number>
+  >;
   for (const piece of straights[id] ?? []) {
     const pad = pickup(id, piece, seed, tick);
     if (pad) pads[pad.kind][piece] = pad.lateral;

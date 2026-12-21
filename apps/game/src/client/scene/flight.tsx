@@ -205,8 +205,15 @@ const padTracks = new Map<TrackId, ReturnType<typeof buildTrack>>();
 
 const CELL_WIDTH = 256;
 const CELL_HEIGHT = 320;
-const PAD_COLOR = { flight: '#62edff', boost: '#b2ff50', oil: '#ffb039', rocket: '#ff6350' };
-const PAD_TEXT = { boost: 'TURBO', oil: 'OIL', rocket: 'HIT' };
+const PAD_COLOR = {
+  flight: '#62edff',
+  boost: '#b2ff50',
+  oil: '#ffb039',
+  rocket: '#ff6350',
+  ramp: '#ffd84a',
+  cracker: '#ff5fd2',
+};
+const PAD_TEXT = { boost: 'TURBO', oil: 'OIL', rocket: 'HIT', ramp: 'JUMP', cracker: 'BANG' };
 
 function drawPad(ctx: CanvasRenderingContext2D, kind: PadKind) {
   ctx.fillStyle = '#113847';
