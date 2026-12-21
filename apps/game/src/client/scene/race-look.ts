@@ -1,3 +1,4 @@
+import { TILE } from '@clicker/game';
 import {
   AdditiveBlending,
   type Blending,
@@ -114,6 +115,76 @@ export const CAR = {
   bodyMaterial: 'red',
   /** Instances per mesh: the room seats twenty and a slot beyond this is not drawn. */
   capacity: 20,
+};
+
+/**
+ * The ramp's jump. The peak is the spec's 1,536 rules units in tiles; the pitch is in radians,
+ * nose up positive: up early, down late, level at take-off, at the top and on landing.
+ */
+export const JUMP = {
+  peak: 1536 / TILE,
+  pitchUp: 0.25,
+  pitchDown: 0.2,
+  /** Puffs raised under the car when it lands: the spec's six ticks of dust at a hard landing's rate. */
+  landingPuffs: 10,
+};
+
+/**
+ * The rocket, in tiles, seconds and ticks. Colours are not tone-mapped: a lit red rocket would
+ * dull to brown against the pale snow, and these must stay hot to read at chase distance.
+ */
+export const ROCKET = {
+  /** Nose to tail: a third of a car. */
+  length: 0.1,
+  radius: 0.014,
+  nose: '#fff1cf',
+  body: '#ff3417',
+  fins: '#ffa11f',
+  /** Above the road at launch and landing, and the extra height at mid-flight: 0.15 at the top. */
+  base: 0.03,
+  arc: 0.12,
+  /** Share of the flight's pace that grows with time: 0 is steady, 1 starts from rest. */
+  accel: 0.45,
+  /** Instances: one pending shot per target, and the room seats twenty. */
+  capacity: 20,
+  /** A rocket whose arrival never came (the race ended) is dropped this many ticks past its due. */
+  staleTicks: 30,
+  /** A miss shrinks away over this many ticks. */
+  fadeTicks: 3,
+  /** Smoke from the dust pool: puffs a second, life in seconds, size in tiles. */
+  trailRate: 55,
+  trailLife: 0.5,
+  trailSize: 0.05,
+  /** The reticle under the target: dots on a ring that shrinks over the flight, from the sparks pool. */
+  reticle: { from: 0.34, to: 0.1, dots: 10, rate: 30, life: 0.075, size: 0.03, height: 0.02 },
+  /** The hit: a flash of a few large additive puffs for `ticks`, and a burst of sparks. */
+  // `height` lifts the flash so the billboard's lower half is not cut off by the road.
+  flash: { ticks: 6, count: 2, size: 0.3, height: 0.16, sparks: 22, speed: 2.4 },
+};
+
+/**
+ * The cracker's confetti. Five colours, dealt out by the instance index. A blast spreads to its
+ * radius over `ticks` ticks with `drag` slowing it, then drifts down and fades over `life` seconds.
+ */
+export const CONFETTI = {
+  /** The pool wants one; the palette below is what is drawn. */
+  colour: '#ffffff',
+  colours: ['#ff2e63', '#ffd23f', '#2ee6a6', '#2e9bff', '#c04dff'],
+  /** Pieces in a blast, a few more than the five colours' multiples need. */
+  count: 50,
+  ticks: 9,
+  life: 1.1,
+  size: 0.06,
+  /** Per second: the share of its speed a piece keeps falls as exp(-drag * age). */
+  drag: 7,
+  /** Where pieces start above the road, tiles, and how fast they are tossed up, tiles a second. */
+  height: 0.12,
+  toss: 0.7,
+  gravity: 0.45,
+  grow: 0,
+  opacity: 1,
+  toneMapped: false,
+  blending: NormalBlending,
 };
 
 /**

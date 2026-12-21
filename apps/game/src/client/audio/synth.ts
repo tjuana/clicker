@@ -39,6 +39,11 @@ const LEVEL = {
   thud: 0.3,
   bell: 0.06,
   bonk: 0.05,
+  landing: 0.22,
+  pop: 0.12,
+  skid: 0.05,
+  zip: 0.06,
+  whistle: 0.06,
 };
 
 /** An exponential ramp cannot reach 0, so a sound dies to this instead. */
@@ -112,6 +117,12 @@ export interface Synth {
   /** A sleigh bell for a pickup taken and a comic bonk for a rocket's hit, put back by `delay`. */
   bell: (delay: number) => void;
   bonk: (delay: number) => void;
+  /** A soft landing after a jump, a party-popper crack, a tyre squeal, a rocket's zip and an incoming whistle. */
+  landing: (delay: number) => void;
+  pop: (delay: number) => void;
+  skid: (delay: number) => void;
+  zip: (delay: number) => void;
+  whistle: (delay: number) => void;
 }
 
 /** The engine's voice: the looping recording through a gain and a low-pass, both set by `engineVoice`. */
@@ -433,6 +444,72 @@ export function createSynth(): Synth {
       const at = ctx.currentTime + delay;
       tone(ctx, master, 'square', 330, 80, 0.25, at, 0.3, LEVEL.bonk);
       tone(ctx, master, 'sine', 160, 60, 0.2, at, 0.25, LEVEL.thud);
+    },
+
+    landing: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      // Lower and longer than the bump's thud: a sine sagging from 80 to 35 Hz, a soft thump.
+      tone(ctx, master, 'sine', 80, 35, 0.14, ctx.currentTime + delay, 0.25, LEVEL.landing, 0.008);
+    },
+
+    pop: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master, noise } = engine;
+      const at = ctx.currentTime + delay;
+      // The crack is a burst of noise through a high-pass, the pop under it a short falling sine.
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      const cut = ctx.createBiquadFilter();
+      cut.type = 'highpass';
+      cut.frequency.value = 2500;
+      const amp = ctx.createGain();
+      amp.gain.setValueAtTime(LEVEL.pop, at);
+      amp.gain.exponentialRampToValueAtTime(SILENCE, at + 0.09);
+      src.connect(cut).connect(amp).connect(master);
+      src.start(at);
+      src.stop(at + 0.1);
+      tone(ctx, master, 'sine', 900, 300, 0.05, at, 0.08, LEVEL.pop, 0.001);
+    },
+
+    skid: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      const at = ctx.currentTime + delay;
+      // A tyre squeal: two detuned saws through a narrow band, wobbling down from 1.4 kHz.
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1500;
+      band.Q.value = 6;
+      band.connect(master);
+      tone(ctx, band, 'sawtooth', 1400, 900, 0.3, at, 0.35, LEVEL.skid, 0.02);
+      tone(ctx, band, 'sawtooth', 1470, 950, 0.3, at, 0.35, LEVEL.skid, 0.02);
+    },
+
+    zip: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      // A quick whoosh upwards: a triangle gliding 300 to 1800 Hz in 0.15 s.
+      tone(
+        ctx,
+        master,
+        'triangle',
+        300,
+        1800,
+        0.12,
+        ctx.currentTime + delay,
+        0.18,
+        LEVEL.zip,
+        0.01,
+      );
+    },
+
+    whistle: (delay) => {
+      if (engine === null || muted || engine.ctx.state !== 'running') return;
+      const { ctx, master } = engine;
+      // The classic falling whistle of a shell: a sine from 1800 down to 500 Hz over the 0.4 s a
+      // rocket takes (12 ticks at 30 Hz), swelling as it nears.
+      tone(ctx, master, 'sine', 1800, 500, 0.4, ctx.currentTime + delay, 0.4, LEVEL.whistle, 0.15);
     },
 
     setMuted: (value) => {
