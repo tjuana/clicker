@@ -87,6 +87,7 @@ export function createLandingGear() {
   const roll = new Float32Array(CAR.capacity);
   const skid = new Float32Array(CAR.capacity);
   const lift = new Float32Array(CAR.capacity);
+  const jump = new Float32Array(CAR.capacity);
   const pitch = new Float32Array(CAR.capacity);
   const jumps = createJumpPhases();
   const spin = new Float32Array(CAR.capacity);
@@ -97,6 +98,8 @@ export function createLandingGear() {
     wheels,
     jets,
     lift,
+    /** The jump's own height in tiles, apart from flight's: what the chase camera climbs with. */
+    jump,
     roll,
     skid,
     pitch,
@@ -124,10 +127,11 @@ export function createLandingGear() {
         // `lift` is in flight's units (times `CAR.flightLift` in tiles), so the jump's peak in
         // tiles is divided by it and flight's look is untouched. The wheels stay down: a jump is
         // not a flight, and `fold` follows FLYING alone.
+        jump[slot] = through < 0 ? 0 : jumpArc(through) * JUMP.peak;
         const height =
           t * t * (3 - 2 * t) +
           1.5 * Math.sin(Math.PI * phase) +
-          (through < 0 ? 0 : (jumpArc(through) * JUMP.peak) / CAR.flightLift);
+          (jump[slot] ?? 0) / CAR.flightLift;
         lift[slot] = height;
         // Gain clearance first. On descent the tyres turn upright before touchdown.
         const fold = Math.max(0, (t * t * (3 - 2 * t) - 0.18) / 0.82);

@@ -118,11 +118,13 @@ export const CAR = {
 };
 
 /**
- * The ramp's jump. The peak is the spec's 1,536 rules units in tiles; the pitch is in radians,
+ * The ramp's jump. The peak is 0.2 tiles (about 820 rules units, half the spec's 1,536): the chase
+ * camera stands 0.29 up, and a jump of 0.375 put the car above its eye line, against the sky, far up
+ * the screen. At 0.2 it stays below the camera and reads as a hop over the pack. The pitch is in radians,
  * nose up positive: up early, down late, level at take-off, at the top and on landing.
  */
 export const JUMP = {
-  peak: 1536 / TILE,
+  peak: 0.2,
   pitchUp: 0.25,
   pitchDown: 0.2,
   /** Puffs raised under the car when it lands: the spec's six ticks of dust at a hard landing's rate. */
@@ -195,6 +197,8 @@ export const CHASE = {
   speedFov: 9,
   behind: 0.67,
   above: 0.29,
+  /** The share of a jump's height the camera climbs with the car, so it stays in frame and the road falls away under it. */
+  jumpRise: 0.5,
   /** How far ahead of the car, and how high, the camera looks. */
   ahead: 0.51,
   lookHeight: 0.05,
