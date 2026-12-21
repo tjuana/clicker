@@ -1,6 +1,8 @@
 # Race pickups — design
 
-**Date:** 2026-12-21. **Status:** for review. **Branch:** `docs/race-pickups-spec`.
+**Date:** 2026-12-21. **Status:** approved by the owner on 2026-12-21, with the review's edits
+(immunity is a timer, effects may take a mesh each, no `jump` event). **Branch:**
+`docs/race-pickups-spec`. **Retro:** 2026-12-23, so the deploy is on 2026-12-22 at the latest.
 
 ## Why
 
@@ -69,7 +71,8 @@ bump into a ram. On the following move ordinary collision rules resume for a bro
   at most 12,288 units ahead, lower slot on a tie. Fly for **12 ticks**.
 - **Icicle.** On entry mark the leader among unfinished on-field racers past the line, or
   second place if the taker leads. Use progress then lower slot. Drop after **18 ticks**,
-  at any range. If that particular rival is protected, waste the gift. Never work down the field.
+  at any range. If that particular rival is protected or already has a shot pending, waste the
+  gift. Never work down the field.
 
 Both leave the shooter driving unchanged. No valid lock means no shot. Allow one pending shot
 per target across both kinds. Rockets skip reserved targets. A reservation gives no protection
@@ -84,13 +87,15 @@ and realign to the track at the end. Cancel outstanding shots at race end.
 
 ## Who can be hit, and in what order
 
-**One loss of control per numbered lap per car**, including self-inflicted oil. Record the
-spent laps as three bits per car. Going backwards and recrossing never refunds a bit. A spin
-or reset at T also protects through T+80 or T+90 respectively, giving 60 further ticks of
-protection after controls return, even across the line. The first possible next hit is T+81
-or T+91 on an unspent lap. Protection blocks oil, shoves, spins and resets together. It leaves
-ordinary bumps and beneficial pads working. At 18 cars the ceiling is 54 losses of control
-over three laps, shared by all hazards. The rehearsal below sets a tighter target for resets.
+**Immunity after a loss of control.** A spin at T protects the car through T+80 and a reset
+through T+90: 60 further ticks after controls return, even across the line. A spin from the
+car's own oil counts. The first possible next hit is T+81 or T+91. Immunity blocks oil, shoves,
+spins and resets together. It leaves ordinary bumps and beneficial pads working. It is one
+deadline tick per car and nothing is drawn for it: an attack on an immune car simply misses.
+The deck already cuts rockets from one card in eight to one in eighteen; the immunity stops a car
+being knocked down again before it has driven away. The rehearsal below sets the target for
+resets. Below, a car is **protected** while it is immune, airborne (a jump or flight) or rolling,
+and **vulnerable** otherwise.
 
 1. Drive and bump from the same starting picture. Exclude jump, flight and reset for their
    entire last move too. Keep the existing touch mask from before bump to identify new pairs.
@@ -109,7 +114,7 @@ over three laps, shared by all hazards. The rehearsal below sets a tighter targe
    Entries already earned still fire even if their owner gets hit that tick. A ball traded
    for air cannot ram. A refreshed existing ball can ram and break.
 4. Retire expiring effects after resolution, without decrementing fresh grants. Thus the last
-   airborne move dodges and the last rolling move can ram. Clear timers, masks, latches,
+   airborne move dodges and the last rolling move can ram. Clear timers, immunity, latches,
    shoves and shots on a new grid. Freeze results and clear transient effects at race end.
 
 Keep integer state on the stepped copies only, including zero without a negative sign.
@@ -142,7 +147,10 @@ Draw one rotation with `randomBelow` from `padSeed` over the **deck length**. Fo
 index i (zero based in today's list), count N and today's local epoch e, advance from that
 rotation by e × N − i places, wrapping negative indices too. The minus sign follows the
 stagger, since the highest index respawns first after index zero. This also deals the partial
-wave at tick zero. Both tracks reach every card. A given straight need not see every kind.
+wave at tick zero. Both tracks reach every card. A given straight need not see every kind: on
+the Ring, where 18 is a multiple of 6, each straight cycles through the same three cards for the
+whole race, two to three kinds; which straight gets which changes with the rotation. That is
+intended.
 Keep `pickup`, `padLayout` and `layoutTick` in agreement at the render tick.
 
 ## Protocol 9
@@ -155,12 +163,16 @@ send the complete flags on each car in `full` too.
 | ---: | --- | --- |
 | 256 | Jumping | Draw a short arc distinct from steerable flight. |
 | 512 | Rolling | Keep the shell visible until expiry, trade or impact. |
-| 1024 | Protected by lap or timer | Show why an attack passes through a grounded rival. |
 
 Reuse 64 for all spins and 128 for both resets. A shove is already in the positions.
-Add four race events, timed by the enclosing delta tick.
 
-- **jump** carries slot and landing tick to phase the arc and its landing cue.
+A jump needs no event: it always lasts 27 ticks, so the client phases the arc from the first
+tick it sees bit 256 on a car, as it already phases a reset's roll from bit 128, and plays the
+landing cue when the bit clears. A car first seen mid-jump arcs from there; at worst a late
+joiner sees 0.9 s of an arc out of phase.
+
+Add three race events, timed by the enclosing delta tick.
+
 - **burst** carries kind (cracker or ram), source slot, centre x and y and victim slots
   (zero to two for a cracker, one for a ram). A flag cannot locate a blast that hit nobody
   or distinguish a broken ball from expiry.
@@ -171,10 +183,10 @@ Add four race events, timed by the enclosing delta tick.
   shot for the same slot.
 
 Persist active shots with their last target centres, jump timing, ball expiry, shove vector
-and phase, spent laps and protection deadline in `RaceState`. Default absent additions in
-older stored rooms to empty or zero. Include active shot records and active jump timings
-in `full`. A rolling shell needs only its flag and the render clock. On resync replace
-transients, draw at the current phase and suppress past sounds. Clear the queue on round
+and phase, and the immunity deadline in `RaceState`. Default absent additions in older stored
+rooms to empty or zero. Include active shot records in `full`. A rolling shell needs only its
+flag and the render clock. On resync replace transients, draw at the current phase and
+suppress past sounds. Clear the queue on round
 change. The rules produce outcomes, the Durable Object persists and forwards them, and
 the client queues `onRaceEvents` against the same delayed tick as the cars. The four ticks
 of render delay are part of playback, never extra travel time.
@@ -196,21 +208,29 @@ actual number of kinds. Draw the wedge as a striped perspective graphic in its p
 Both shots put a shrinking reticle under the target. For the own target also flash the
 corresponding symbol beside the speed display and whistle from launch through arrival.
 Show a 6-tick flash and play the victim's existing bonk on hit. Fade misses over 3 ticks
-in silence. A thin silver ring means protected. Keep the existing boost and flight bell.
+in silence. Keep the existing boost and flight bell.
 No crowd audio, countdown sounds, screen shake or full-screen flashes. Give a warning
 priority over pickup sounds and play at most one impact sound per player per tick.
 
-Use **one extra draw call** for all cuts. Batch the new effects as single-sided instanced
-quads with one atlas and material, including the ball bands and protection rings. Reserve
-one transparent dummy instance in that batch, the pad mesh and both gift meshes even
-when empty. Keep the batches in the draw list regardless of frustum. Use existing car
-transforms for pitch and lift. Keep the HUD symbol outside WebGL.
+**A fixed number of draw calls, not a minimal one.** Each new kind of effect may have its own
+instanced mesh with its own geometry, so the rocket, the icicle and the ball can be solid
+shapes rather than flat quads; at most one new mesh per shipped gift. Every such mesh, the pad
+mesh and both gift meshes keep at least one instance, a hidden dummy when nothing is live,
+because a mesh with no instances issues no draw call and the count would follow the schedule.
+Keep them in the draw list regardless of frustum. Dust, sparks and confetti come from the
+existing particle pool. The ramp needs no mesh: its wedge is painted in its pad cell and the
+lifted car casts its own shadow. The binding limit is GPU time, measured below; a few more
+calls cost nothing measurable (the gifts and the snow added three). Use existing car transforms
+for pitch and lift. Keep the HUD symbol outside WebGL.
 
 ## Cut order
 
-Budget 1–1½ days including review and rehearsal. Take the common deal, protection, protocol
-bump and frame checks with the first gift. Replace every omitted new card in place with
-boost. Until visible rockets ship, resolve rockets immediately in the lock stage with the same targeting and protection.
+One working day, 2026-12-22, including review and rehearsal; the deploy goes out that evening
+with the owner's go. **Planned build: ramp, visible rocket and cracker.** Snowball, then icicle,
+only if the first three have passed review and rehearsal with time to spare. Take the common
+deal, immunity, protocol bump and frame checks with the first gift. Replace every omitted new
+card in place with boost. Until visible rockets ship, resolve rockets immediately in the lock
+stage with the same targeting and immunity.
 
 1. **Ramp.** The first cut gives a clean escape with no extra attack.
 2. **Visible rocket.** Spend the next slot making an existing reset readable.
@@ -245,14 +265,17 @@ end-to-end test and `apps/game/e2e/frame.spec.ts`.
   whistle or landing on resync.
 - Run 18 bots on the Ring for seeds 1 through 20, using each seed for both race and pad
   seed, separately for Classic and Grip. Record resets, spins and finishes against the base.
-  Require at most **25 resets per race on average** per handling, zero repeated losses on
-  a numbered lap and no decrease in total finishers. If a cut fails, remove it and rerun.
-- Assert **25 draw calls** in empty, hidden-pad and overlapping-effect frames with 18 and
-  20 cars. On the same M2, browser and 1,280 × 720 CSS viewport, compare production builds
-  against `100bc87` on each track at dpr 1 and 2. Warm up 300 frames, then capture 1,800
-  valid GPU samples per case with the frame meter. Median and p95 must each stay within
-  **+0.3 ms at dpr 1** and **+0.5 ms at dpr 2** of their matching baseline. Record both
-  values and screenshots at both densities. No fps proxy.
+  Require at most **25 resets per race on average** per handling, no loss of control inside a
+  car's immunity window and no decrease in total finishers. If a cut fails, remove it and rerun.
+- Assert the shipped build's fixed draw-call count — today's 24 plus one per new effect mesh — in
+  empty, hidden-pad and overlapping-effect frames with 18 and 20 cars.
+- GPU time with `pnpm --filter @clicker/app run measure` (a race of twenty, dpr 1 and 2) on the
+  owner's M2, production builds of `100bc87` and the new build. On 2026-12-21 one build measured
+  2.45 to 2.72 ms at dpr 2 across runs, and the same build without its snow 2.57 ms: run-to-run
+  noise is the size of the budget. So alternate the builds, at least two runs each, and compare
+  the mean of each build's run medians: within **+0.3 ms at dpr 1** and **+0.5 ms at dpr 2** of
+  the baseline. Record the p95 alongside, and screenshots of
+  both tracks at both densities. No fps proxy.
 
 ### Rehearsal with 18 players
 
@@ -271,3 +294,5 @@ end-to-end test and `apps/game/e2e/frame.spec.ts`.
 
 Inventory, fire buttons, bot routing to gifts, position-weighted deals, new tracks, changes
 to non-arcade presets, prediction, jitter buffering, awards and deployment from this branch.
+This spec reaches `main` together with its implementation, never alone: a merge into `main` is
+a deploy.
