@@ -3,7 +3,16 @@ import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, Vector3 } from 'three';
 
 /** In tiles and seconds. The box is centred on the camera; a flake that leaves it comes back. */
-const SNOW = { count: 3000, box: [8, 4, 8] as const, fall: 0.35, drift: 0.12, size: 0.02 };
+const SNOW = {
+  count: 3000,
+  box: [8, 4, 8] as const,
+  fall: 0.35,
+  drift: 0.12,
+  size: 0.02,
+  // Largest flake, in CSS pixels; chosen by eye at dpr 2 (10 device pixels). It is a CSS figure
+  // because gl_PointSize counts device pixels: a fixed 10 made flakes twice as big at dpr 1.
+  maxCss: 5,
+};
 
 const vertexShader = /* glsl */ `
   uniform float time;
@@ -13,6 +22,7 @@ const vertexShader = /* glsl */ `
   uniform float drift;
   uniform float size;
   uniform float scale;
+  uniform float maxSize;
   attribute float phase;
   varying float fade;
   void main() {
@@ -25,7 +35,7 @@ const vertexShader = /* glsl */ `
     p = mod(p - centre + 0.5 * box, box) - 0.5 * box + centre;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * view;
-    gl_PointSize = clamp(size * scale / -view.z, 1.0, 10.0);
+    gl_PointSize = clamp(size * scale / -view.z, 1.0, maxSize);
     // Thinner towards the box's edge, so the wrap never shows as a wall of flakes.
     fade = 1.0 - smoothstep(0.35, 0.5, length((p - centre) / box));
   }
@@ -62,6 +72,7 @@ export function Snow() {
       drift: { value: SNOW.drift },
       size: { value: SNOW.size },
       scale: { value: 1 },
+      maxSize: { value: SNOW.maxCss },
     };
     const material = new ShaderMaterial({
       uniforms,
@@ -91,6 +102,8 @@ export function Snow() {
     uniforms.scale.value =
       (state.size.height * state.viewport.dpr * (state.camera.projectionMatrix.elements[5] ?? 1)) /
       2;
+    // Device pixels, so the cap looks the same on every pixel density.
+    uniforms.maxSize.value = SNOW.maxCss * state.viewport.dpr;
   });
 
   return <primitive object={cloud} />;
