@@ -38,6 +38,7 @@ import {
   TONE_MAPPING,
 } from './race-look';
 import { buildRoad, type Road } from './road';
+import { Snow } from './snow';
 
 const TEXTURE_URLS = [
   `${ASSETS}/asphalt_track_diff_1k.jpg`,
@@ -237,6 +238,7 @@ export default function Ring({ track = 'ring' }: { track?: string }) {
         <FlightPads id={id} />
         <Racers />
         <RaceEffects />
+        <Snow />
       </Suspense>
       {id === 'temple' && (
         <DecorBoundary>
