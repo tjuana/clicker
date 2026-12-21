@@ -6,6 +6,12 @@ four of: the car reacts late, it spins on the spot, it drives as if on rails, an
 everything. This spec covers the physics. The late reaction and the sound are their own pieces of
 work (section 9).
 
+> **2026-12-21:** every race now runs the arcade tuning (`ARCADE`, `ARCADE_GRIP`): a higher top
+> speed, a taller gear above half speed and a scrub in sustained full-throttle turns. Classic and
+> Grip still differ as described here; `RACE` and `GRIP_RACE` remain for tests and benchmarks. See
+> the [Christmas retro race](2026-12-21-christmas-race-design.md).
+
+
 ## 1. What was measured
 
 A scratch probe on 2026-11-28 drove a car into the wall at 15° to 90° from the middle of every

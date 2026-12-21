@@ -5,6 +5,11 @@ He listed a track after a legendary F1 circuit, a wider track, more tracks, bonu
 jumps, camera switching, and weapons such as oil slicks or Speed Racer's gadgets. They are five
 independent sub-projects; this spec is the first. It was designed with him, section by section.
 
+> **2026-12-21:** the pickups this spec leaves to later work are now the arcade race's rotating
+> boost, flight, oil and rocket pads, with a shuffled grid and a launch boost for the back rows.
+> They are described in the [Christmas retro race](2026-12-21-christmas-race-design.md).
+
+
 ## 1. What is decided
 
 | Question | Answer |
