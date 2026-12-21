@@ -161,7 +161,7 @@ describe('parseClientMessage', () => {
   });
 
   it('uses version 7 for host round controls after version 6 introduced handling', () => {
-    expect(PROTOCOL_VERSION).toBe(7);
+    expect(PROTOCOL_VERSION).toBe(8);
   });
 
   it('rejects a message with a mismatched protocol version', () => {

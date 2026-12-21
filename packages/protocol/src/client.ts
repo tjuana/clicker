@@ -27,7 +27,7 @@ export const MAX_NAME_LENGTH = 20;
  * flight pad) travels in the same release.
  * 7: a host can stop or restart the round. Version 6 rejects the round_stopped notice.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 const encoder = new TextEncoder();
 
