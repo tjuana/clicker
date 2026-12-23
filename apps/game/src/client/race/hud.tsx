@@ -1,4 +1,5 @@
 import { ARCADE, BOOST, FINISHED, FLYING, RESETTING, SLIP } from '@clicker/game';
+import { useEffect, useState } from 'react';
 
 import { useMuted } from '../audio/mute';
 import { raceColour } from '../slots';
@@ -6,6 +7,7 @@ import { useClient } from '../store';
 import { strings } from '../strings';
 import { formatTicks, lapShown, placeOf, slotOfId } from './format';
 import { LEADERS } from './hud-config';
+import { isIncoming, shownTick } from './incoming';
 import { useRace } from './store';
 
 /**
@@ -135,6 +137,26 @@ export function RaceBar() {
   );
 }
 
+/**
+ * The tick the picture shows, as a whole number. The picture runs a render delay behind the newest
+ * delta, so the rocket warning follows this, not the model's tick. A frame loop sets state only
+ * when the whole tick changes, so the HUD re-renders about once per tick.
+ */
+function useShownTick(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const loop = (): void => {
+      const { timeline, model } = useRace.getState();
+      setTick(shownTick(timeline, model?.tick ?? 0, performance.now()));
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return tick;
+}
+
 export function Speed() {
   const slot = useOwnSlot();
   const speed = useRace((s) =>
@@ -144,9 +166,25 @@ export function Speed() {
   const flying = Boolean(flags & FLYING);
   const effect =
     flags & RESETTING ? 'Recovery' : flags & SLIP ? 'Oil' : flags & BOOST ? 'Turbo' : null;
+  const shown = useShownTick();
+  const warned = useRace((s) => isIncoming(s.shots, slot, shown));
   if (slot < 0) return null;
   return (
     <div className="race-speed" data-flight={flying}>
+      {warned && (
+        <span
+          className="race-incoming"
+          data-testid="hud-incoming"
+          role="img"
+          aria-label={strings.ringRace.incoming}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 1c3 3 4 6 4 10v6h-8v-6c0-4 1-7 4-10z" />
+            <path d="M8 14l-4 5v3l4-2zM16 14l4 5v3l-4-2z" />
+            <path d="M10 18h4l-2 5z" />
+          </svg>
+        </span>
+      )}
       <small>
         {effect ??
           (flying

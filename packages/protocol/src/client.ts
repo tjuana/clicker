@@ -29,8 +29,11 @@ export const MAX_NAME_LENGTH = 20;
  * 8: the wire format is the same, but the race's pickups changed meaning: they rotate on a schedule
  * from the round's start, and bits 5–7 of a car's flags carry turbo, oil and recovering. A version-7
  * tab would draw the old fixed pads against the new server, so it is sent to reload instead.
+ * 9: pickups gained kinds (ramp, cracker) and a car's flags a bit 8, jumping; the race's delta
+ * gained the events burst, shot and arrival, and its full gained each car's flags and the rockets
+ * in flight. A strict version-8 client rejects the new full and would not know the new events.
  */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 const encoder = new TextEncoder();
 

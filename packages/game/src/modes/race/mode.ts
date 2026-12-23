@@ -3,7 +3,7 @@ import { comparePublicIds } from '../clicker';
 import { DEFAULT_ROOM_SETTINGS } from '../cycles/config';
 import { BRAKE, type Car, GAS, LEFT, RIGHT } from './car';
 import { ARCADE, ARCADE_GRIP, type RaceConfig } from './config';
-import { BONUS, BOOST, FLYING, RESETTING, SLIP } from './flight';
+import { BONUS, BOOST, FLYING, JUMPING, RESETTING, SLIP } from './flight';
 
 export { HANDLINGS, type Handling } from './config';
 
@@ -58,6 +58,7 @@ export function carFlags(state: RaceState, car: Car): number {
     (car.oilTicks ? SLIP : 0) |
     (car.resetTicks ? RESETTING : 0) |
     (car.flightTicks ? FLYING : 0) |
+    (car.jumpTicks ? JUMPING : 0) |
     (car.finish !== null ? FINISHED : 0) |
     (onGrass ? ON_GRASS : 0) |
     (car.wall > 0 ? AT_WALL : 0) |
@@ -165,8 +166,10 @@ export const raceMode: Mode<RaceState, RaceInput, RaceChanges> = {
     cars[i] = { ...car, bot: true, abandoned: true, keys: 0, pace: configOf(state).coolPace };
     return { ...state, cars };
   },
+  // Rockets in flight die with the round: this path skips the last stepRace, which clears them.
   finish: (state, names) => ({
     ...state,
+    shots: [],
     results: raceResults(state, trackOf(state), configOf(state), names),
   }),
   // Back to a lobby: the same players, none of the round.

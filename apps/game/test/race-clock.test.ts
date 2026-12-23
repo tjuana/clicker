@@ -28,8 +28,10 @@ function modelAt(tick: number): RaceModel {
         finish: null,
         best: null,
         lapStart: 0,
+        flags: 0,
       },
     ],
+    shots: [],
   };
   const delta: RaceDeltaMessage = {
     v: PROTOCOL_VERSION,

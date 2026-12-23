@@ -196,6 +196,20 @@ export const raceFullSchema = v.strictObject({
       best: v.nullable(v.number()),
       /** The tick the current lap began on, or -1 if it was cut short and has no time. */
       lapStart: v.number(),
+      /** The same bits as the delta's flags, so a joiner sees airtime and grass before the first delta. */
+      flags: v.number(),
+    }),
+  ),
+  /** Rockets in flight, so that a joiner sees them. */
+  shots: v.array(
+    v.strictObject({
+      kind: v.literal('rocket'),
+      from: v.number(),
+      to: v.number(),
+      x: v.number(),
+      y: v.number(),
+      at: v.number(),
+      due: v.number(),
     }),
   ),
 });
@@ -227,6 +241,33 @@ const raceEventSchema = v.variant('type', [
   }),
   v.strictObject({ type: v.literal('finished'), slot: v.number() }),
   v.strictObject({ type: v.literal('bump'), slot: v.number() }),
+  v.strictObject({
+    type: v.literal('burst'),
+    kind: v.literal('cracker'),
+    slot: v.number(),
+    x: v.number(),
+    y: v.number(),
+    victims: v.array(v.number()),
+  }),
+  v.strictObject({
+    type: v.literal('shot'),
+    kind: v.literal('rocket'),
+    from: v.number(),
+    to: v.number(),
+    x: v.number(),
+    y: v.number(),
+    at: v.number(),
+    due: v.number(),
+  }),
+  v.strictObject({
+    type: v.literal('arrival'),
+    kind: v.literal('rocket'),
+    to: v.number(),
+    at: v.number(),
+    hit: v.boolean(),
+    x: v.number(),
+    y: v.number(),
+  }),
 ]);
 
 export const raceDeltaSchema = v.strictObject({
@@ -236,7 +277,7 @@ export const raceDeltaSchema = v.strictObject({
   t: v.number(),
   /**
    * Flat 7-tuples for every car on the field, in the order of the race: slot, x, y, heading, speed, lap, flags (bit 0
-   * finished, bit 1 on grass, bit 2 touching a wall, bit 3 touching another car, bit 4 flying, bit 5 turbo, bit 6 oil, bit 7 recovering).
+   * finished, bit 1 on grass, bit 2 touching a wall, bit 3 touching another car, bit 4 flying, bit 5 turbo, bit 6 oil, bit 7 recovering, bit 8 jumping).
    */
   cars: v.array(v.pipe(v.number(), v.integer())),
   events: v.array(raceEventSchema),
@@ -460,6 +501,16 @@ function raceFullOf(state: RoomState): RaceFullMessage | null {
       finish: car.finish,
       best: car.best,
       lapStart: car.lapStart,
+      flags: carFlags(race, car),
+    })),
+    shots: (race.shots ?? []).map(({ kind, from, to, x, y, at, due }) => ({
+      kind,
+      from,
+      to,
+      x,
+      y,
+      at,
+      due,
     })),
   };
 }
@@ -516,6 +567,9 @@ function raceDeltaOf(state: RoomState, tick: number, changes: RaceChanges): Race
       })),
       ...changes.finished.map((slot) => ({ type: 'finished' as const, slot })),
       ...changes.bumped.map((slot) => ({ type: 'bump' as const, slot })),
+      ...changes.bursts.map((burst) => ({ type: 'burst' as const, ...burst })),
+      ...changes.shots.map((shot) => ({ type: 'shot' as const, ...shot })),
+      ...changes.arrivals.map((arrival) => ({ type: 'arrival' as const, ...arrival })),
     ],
   };
 }

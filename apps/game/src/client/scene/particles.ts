@@ -21,6 +21,20 @@ export interface PoolLook {
   /** How much a particle grows over its life: 1 doubles it. */
   grow: number;
   opacity: number;
+  /** Per second; 0 or absent keeps a particle's speed. Slows the travel to a stop at `speed / drag`. */
+  drag?: number;
+  /** One colour per instance index, cycling, in place of `colour`. */
+  colours?: readonly string[];
+}
+
+/** How far a particle moving at `speed` with `drag` has gone after `age` seconds. */
+export function dragTravel(speed: number, drag: number, age: number): number {
+  return drag > 0 ? (speed * (1 - Math.exp(-drag * age))) / drag : speed * age;
+}
+
+/** The launch speed that carries a particle `distance` in `age` seconds against `drag`. */
+export function confettiSpeed(distance: number, age: number, drag: number): number {
+  return drag > 0 ? (distance * drag) / (1 - Math.exp(-drag * age)) : distance / age;
 }
 
 const VERTEX = `attribute vec3 origin;
@@ -29,13 +43,23 @@ attribute vec3 timing;
 uniform float time;
 uniform float gravity;
 uniform float grow;
+uniform float drag;
 varying float vAge;
 varying vec2 vUv;
+#ifdef PALETTE
+uniform vec3 palette[PALETTE];
+varying vec3 vColour;
+#endif
 void main() {
   float age = time - timing.x;
   float t = age / max(timing.y, 1e-4);
   float alive = step(0.0, age) * step(t, 1.0);
-  vec3 p = origin + velocity * age - vec3(0.0, 0.5 * gravity * age * age, 0.0);
+  // Speed decays as exp(-drag * age), so the distance gone is (1 - exp(-drag * age)) / drag.
+  float travel = drag > 0.0 ? (1.0 - exp(-drag * age)) / drag : age;
+  vec3 p = origin + velocity * travel - vec3(0.0, 0.5 * gravity * age * age, 0.0);
+#ifdef PALETTE
+  vColour = palette[int(mod(float(gl_InstanceID), float(PALETTE)))];
+#endif
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   mv.xy += position.xy * timing.z * (1.0 + grow * t) * alive;
   gl_Position = projectionMatrix * mv;
@@ -47,10 +71,17 @@ const FRAGMENT = `uniform vec3 colour;
 uniform float opacity;
 varying float vAge;
 varying vec2 vUv;
+#ifdef PALETTE
+varying vec3 vColour;
+#endif
 void main() {
   float d = length(vUv - 0.5) * 2.0;
   float a = (1.0 - smoothstep(0.5, 1.0, d)) * (1.0 - vAge) * opacity;
+#ifdef PALETTE
+  gl_FragColor = vec4(vColour, a);
+#else
   gl_FragColor = vec4(colour, a);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 
@@ -82,9 +113,12 @@ export function createPool(capacity: number, look: PoolLook) {
       time: { value: 0 },
       gravity: { value: look.gravity },
       grow: { value: look.grow },
+      drag: { value: look.drag ?? 0 },
       colour: { value: new Color(look.colour) },
+      palette: { value: (look.colours ?? []).map((c) => new Color(c)) },
       opacity: { value: look.opacity },
     },
+    defines: look.colours ? { PALETTE: look.colours.length } : {},
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,

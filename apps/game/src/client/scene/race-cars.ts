@@ -77,6 +77,8 @@ const place = new Matrix4();
 const spot = new Vector3();
 const turn = new Quaternion();
 const tilt = new Quaternion();
+const lean = new Quaternion();
+const SIDE = new Vector3(1, 0, 0);
 const nose = new Vector3(0, 0, 1);
 /** A car with no place this frame: scaled to nothing, so it draws no pixel. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -98,6 +100,7 @@ export function poseCars(
   lift?: Float32Array,
   roll?: Float32Array,
   skid?: Float32Array,
+  pitch?: Float32Array,
 ): void {
   for (const mesh of meshes) {
     for (let i = 0; i < CAR.capacity; i++) mesh.setMatrixAt(i, HIDDEN);
@@ -107,6 +110,9 @@ export function poseCars(
     if (car === undefined || car.slot >= CAR.capacity) continue;
     turn
       .setFromAxisAngle(UP, carYaw(car.heading) + (skid?.[car.slot] ?? 0))
+      // Nose up is a negative turn about x: the model's nose is +z. The same order as the wheels'
+      // chassis (yaw, pitch, roll), so the body and the wheels lean together.
+      .multiply(lean.setFromAxisAngle(SIDE, -(pitch?.[car.slot] ?? 0)))
       .multiply(tilt.setFromAxisAngle(nose, roll?.[car.slot] ?? 0));
     place.compose(
       spot.set(
@@ -122,16 +128,20 @@ export function poseCars(
   for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
 }
 
-/** Where the chase camera wants to stand and what it looks at, for a car at (x, z) heading `angle`. */
+/**
+ * Where the chase camera wants to stand and what it looks at, for a car at (x, z) heading `angle`.
+ * `rise` lifts the stand, in tiles: a jumping car's share of its height.
+ */
 export function chasePlace(
   x: number,
   z: number,
   angle: number,
   stand: Vector3,
   look: Vector3,
+  rise = 0,
 ): void {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  stand.set(x - c * CHASE.behind, CHASE.above, z - s * CHASE.behind);
+  stand.set(x - c * CHASE.behind, CHASE.above + rise, z - s * CHASE.behind);
   look.set(x + c * CHASE.ahead, CHASE.lookHeight, z + s * CHASE.ahead);
 }

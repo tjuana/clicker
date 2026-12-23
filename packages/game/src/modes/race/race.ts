@@ -2,11 +2,12 @@ import { randomBelow } from '../cycles/random';
 import { binCars } from './bins';
 import { decide } from './bot';
 import { bump } from './bump';
-import { type Car, onField } from './car';
+import { type Car, driveAir, onField } from './car';
 import type { RaceConfig } from './config';
 import { drive } from './drive';
 import { BONUS, FLIGHT_PADS, PAD_HALF_LENGTH, PAD_HALF_WIDTH, PAD_KINDS, pickup } from './flight';
-import type { RaceChanges, RaceResultRow, RaceState } from './state';
+import { setSpeed } from './grip';
+import type { RaceChanges, RaceResultRow, RaceState, Shot } from './state';
 import { gridPitch, point, project, type Track, walk } from './track';
 
 /**
@@ -36,6 +37,53 @@ function order(state: RaceState, track: Track): number[] {
       if (y.finish !== null) return 1;
       return (covered[b] as number) - (covered[a] as number) || x.slot - y.slot;
     });
+}
+
+/**
+ * Out of reach of a rocket's hit: still inside the deadline a loss of control bought, or off the
+ * ground. Ordinary bumps and the pads that help a car ignore it.
+ */
+function protectedCar(car: Car, tick: number): boolean {
+  return tick <= (car.immuneUntil ?? -1) || !!car.jumpTicks || !!car.flightTicks;
+}
+
+/** Whether a rocket can hit the car: on the field, racing, past the grid, and not protected. */
+function validTarget(car: Car, tick: number): boolean {
+  return (
+    onField(car) &&
+    car.finish === null &&
+    car.lap > 0 &&
+    !car.resetTicks &&
+    !protectedCar(car, tick)
+  );
+}
+
+/** A loss of control without a reset: the controls are cut, the car slows, and it is immune for a while. */
+function spin(car: Car, tick: number): void {
+  car.boostTicks = 0;
+  car.oilTicks = BONUS.spinTicks;
+  car.immuneUntil = tick + BONUS.spinTicks + BONUS.immuneTicks;
+  // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
+  car.speed = Math.trunc(car.speed / 2) + 0;
+  car.vx = Math.trunc(car.vx / 2) + 0;
+  car.vy = Math.trunc(car.vy / 2) + 0;
+}
+
+/**
+ * One of a cracker shove's moves, done before the car's own drive so that the wall and the start
+ * line see the shoved position. The cumulative integer share makes the nine moves sum exactly to
+ * the vector, and nothing is carried over: what a wall refuses is lost.
+ */
+function shoveMove(car: Car): void {
+  const x = car.shoveX ?? 0;
+  const y = car.shoveY ?? 0;
+  if (!x && !y) return;
+  const k = (car.shoveStep ?? 0) + 1;
+  const n = BONUS.shoveTicks;
+  car.x += Math.trunc((x * k) / n) - Math.trunc((x * (k - 1)) / n) + 0;
+  car.y += Math.trunc((y * k) / n) - Math.trunc((y * (k - 1)) / n) + 0;
+  car.shoveStep = k;
+  if (k >= n) car.shoveX = car.shoveY = car.shoveStep = 0;
 }
 
 /** The cars on the field in race order: finishers by their finish tick, then the rest by progress. */
@@ -125,6 +173,11 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
       oilTicks: 0,
       resetTicks: 0,
       flightTicks: 0,
+      jumpTicks: 0,
+      immuneUntil: 0,
+      shoveX: 0,
+      shoveY: 0,
+      shoveStep: 0,
       onPad: false,
       vx: 0,
       vy: 0,
@@ -141,7 +194,16 @@ export function startRace(state: RaceState, track: Track, config: RaceConfig): R
       out: false,
     });
   });
-  return { ...state, cars, seed, tick: 0, firstFinish: null, results: null, onGrid: true };
+  return {
+    ...state,
+    cars,
+    seed,
+    tick: 0,
+    firstFinish: null,
+    results: null,
+    onGrid: true,
+    shots: [],
+  };
 }
 
 export function over(state: RaceState, config: RaceConfig): boolean {
@@ -189,7 +251,11 @@ export function stepRace(
 ): { state: RaceState; changes: RaceChanges } {
   // A race that is over stays as it ended: a late tick must not add a finish, or move the
   // results the players have already been shown.
-  if (over(state, config)) return { state, changes: { laps: [], finished: [], bumped: [] } };
+  if (over(state, config))
+    return {
+      state,
+      changes: { laps: [], finished: [], bumped: [], bursts: [], shots: [], arrivals: [] },
+    };
   const tick = state.tick + 1;
   const cars = state.cars.map((car) => ({ ...car }));
   // A car that joined mid-race is not on the field: it is neither driven, nor bumped, nor
@@ -219,9 +285,19 @@ export function stepRace(
     accel: config.accel * 2,
   };
   const crossings = new Int8Array(live.length);
+  // Whether each car began its move out of control or in the air: such a car collects nothing on
+  // that move, even though the occupancy latch still follows it.
+  const blind = new Uint8Array(live.length);
+  // Cars that began the move in the air (1 a jump, 2 a flight): their timer counts down after this
+  // tick's resolution, so the last airborne move still dodges a shot and a grant is never counted.
+  const aloft = new Uint8Array(live.length);
+  const reset = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
+    blind[i] = car.resetTicks || car.oilTicks || car.flightTicks || car.jumpTicks ? 1 : 0;
+    aloft[i] = (car.jumpTicks ? 1 : 0) | (car.flightTicks ? 2 : 0);
     if (car.resetTicks) {
+      car.shoveX = car.shoveY = car.shoveStep = 0;
       car.resetTicks--;
       if (!car.resetTicks) {
         const at = project(track, car.piece, car.x, car.y);
@@ -229,6 +305,7 @@ export function stepRace(
       }
       continue;
     }
+    if (car.shoveStep !== undefined && car.shoveStep < BONUS.shoveTicks) shoveMove(car);
     const keys = car.keys;
     if (car.oilTicks) {
       car.keys = 0;
@@ -236,12 +313,22 @@ export function stepRace(
     }
     const boosted = !!car.boostTicks;
     if (boosted) car.boostTicks = (car.boostTicks ?? 1) - 1;
-    const tuning = boosted ? boostedConfig : car.flightTicks ? flyingConfig : config;
-    crossings[i] = drive(car, track, tuning);
+    if (car.jumpTicks) {
+      crossings[i] = driveAir(car, track, config);
+      // Under grip the velocity follows the nose, so landing resumes along the landing heading.
+      if (config.handling === 'grip') setSpeed(car, car.speed, config);
+    } else {
+      const tuning = boosted ? boostedConfig : car.flightTicks ? flyingConfig : config;
+      crossings[i] = drive(car, track, tuning);
+    }
     car.keys = keys;
   }
 
-  const shots: Car[] = [];
+  // Indices into `live` of the cars that entered a rocket pad this tick.
+  const shooters: number[] = [];
+  // Likewise the cars that entered a cracker pad and an oil pad.
+  const crackers: number[] = [];
+  const oilers: number[] = [];
   const touchedBefore = Int32Array.from(live, (car) => car.touch);
   bump(live, track.bounds, config);
   // A push can carry a car back over the line it has just crossed. Its piece is then stale and
@@ -252,7 +339,6 @@ export function stepRace(
     const moved = walk(track, car.piece, car.x, car.y);
     car.piece = moved.piece;
     const length = track.pieces[moved.piece]?.length ?? 0;
-    if (car.flightTicks) car.flightTicks--;
     let inside = false;
     if (
       Math.abs(moved.along - length / 2) <= PAD_HALF_LENGTH &&
@@ -275,7 +361,7 @@ export function stepRace(
             : undefined;
         if (lane === undefined || Math.abs(moved.lateral - lane) > PAD_HALF_WIDTH) continue;
         inside = true;
-        if (car.onPad || car.flightTicks) break;
+        if (car.onPad || blind[i]) break;
         const hz = config.ticksPerSecond;
         if (kind === 'flight') car.flightTicks = 3 * hz;
         if (kind === 'boost') {
@@ -291,41 +377,31 @@ export function stepRace(
             car.vy = Math.round(car.vy * ratio);
           }
         }
-        if (kind === 'oil') {
-          car.boostTicks = 0;
-          car.oilTicks = Math.round(BONUS.oilSeconds * hz);
-          // `+ 0`: truncating a small negative gives -0, which is not an integer of the state.
-          car.speed = Math.trunc(car.speed / 2) + 0;
-          car.vx = Math.trunc(car.vx / 2) + 0;
-          car.vy = Math.trunc(car.vy / 2) + 0;
+        // Oil and crackers resolve after the pads, in slot order: a cracker chooses its victims
+        // before any oil spin this tick has made a car immune.
+        if (kind === 'oil') oilers.push(i);
+        if (kind === 'cracker') crackers.push(i);
+        if (kind === 'ramp') {
+          car.jumpTicks = BONUS.jumpTicks;
+          car.steer = car.turn = 0;
+          // The slide is dropped at take-off: all the velocity is along the nose.
+          if (config.handling === 'grip') setSpeed(car, car.speed, config);
         }
-        if (kind === 'rocket') shots.push(car);
+        if (kind === 'rocket') shooters.push(i);
         break;
       }
     }
     car.onPad = inside;
     crossings[i] = (crossings[i] as number) + moved.crossed;
   }
-  // Resolve after all cars have moved so the result does not depend on iteration order.
-  for (const owner of shots) {
-    let target: Car | undefined;
-    let nearest = BONUS.range;
-    for (const rival of live) {
-      if (rival.finish !== null || rival.flightTicks || rival.resetTicks) continue;
-      const gap = progress(rival, track) - progress(owner, track);
-      if (gap > 0 && gap <= nearest) {
-        target = rival;
-        nearest = gap;
-      }
-    }
-    if (target) {
-      target.speed = target.vx = target.vy = target.turn = target.steer = 0;
-      target.boostTicks = target.oilTicks = 0;
-      target.resetTicks = Math.round(config.ticksPerSecond * BONUS.resetSeconds);
-    }
-  }
-
-  const changes: RaceChanges = { laps: [], finished: [], bumped: [] };
+  const changes: RaceChanges = {
+    laps: [],
+    finished: [],
+    bumped: [],
+    bursts: [],
+    shots: [],
+    arrivals: [],
+  };
   let firstFinish = state.firstFinish;
   for (let i = 0; i < live.length; i += 1) {
     const car = live[i] as Car;
@@ -357,7 +433,167 @@ export function stepRace(
     }
   }
 
-  const next: RaceState = { ...state, cars, tick, firstFinish };
-  if (over(next, config)) next.results = raceResults(next, track, config);
+  // Crackers, then oil, each in ascending slot and each after every pad has been entered. A blast
+  // picks from the cars still vulnerable, so a second cracker sees what the first left.
+  if (crackers.length > 0) {
+    crackers.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+    const reach = BONUS.blastRadius * BONUS.blastRadius;
+    for (const c of crackers) {
+      const taker = live[c] as Car;
+      // The nearest few, kept sorted by (distance, slot) while one pass over the field fills them.
+      const near: Car[] = [];
+      const gaps: number[] = [];
+      for (let i = 0; i < live.length; i += 1) {
+        const rival = live[i] as Car;
+        if (i === c || !validTarget(rival, tick)) continue;
+        const dx = rival.x - taker.x;
+        const dy = rival.y - taker.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > reach) continue;
+        let at = near.length;
+        while (
+          at > 0 &&
+          (d2 < (gaps[at - 1] as number) ||
+            (d2 === gaps[at - 1] && rival.slot < (near[at - 1] as Car).slot))
+        )
+          at--;
+        if (at >= BONUS.blastVictims) continue;
+        near.splice(at, 0, rival);
+        gaps.splice(at, 0, d2);
+        if (near.length > BONUS.blastVictims) {
+          near.pop();
+          gaps.pop();
+        }
+      }
+      for (const victim of near) {
+        const dx = victim.x - taker.x;
+        const dy = victim.y - taker.y;
+        const d = Math.floor(Math.sqrt(dx * dx + dy * dy));
+        if (d >= 64) {
+          victim.shoveX = Math.trunc((dx * BONUS.shove) / d) + 0;
+          victim.shoveY = Math.trunc((dy * BONUS.shove) / d) + 0;
+        } else {
+          // On top of each other there is no direction: the higher slot goes right, the lower left.
+          victim.shoveX = victim.slot > taker.slot ? BONUS.shove : -BONUS.shove;
+          victim.shoveY = 0;
+        }
+        victim.shoveStep = 0;
+        spin(victim, tick);
+      }
+      changes.bursts.push({
+        kind: 'cracker',
+        slot: taker.slot,
+        x: taker.x,
+        y: taker.y,
+        victims: near.map((car) => car.slot),
+      });
+    }
+  }
+  if (oilers.length > 0) {
+    oilers.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+    // An immune car drives over it: no spin, no slow-down, no new deadline.
+    for (const i of oilers) if (!protectedCar(live[i] as Car, tick)) spin(live[i] as Car, tick);
+  }
+
+  // Rockets, resolved only now that every car has moved, crossed the line and taken its pads: the
+  // result then does not depend on the order of the cars, and a lap is settled before anyone's
+  // progress is read. The shots are copies: the state we were given is left alone.
+  let flying: Shot[] = state.shots?.length ? state.shots.map((shot) => ({ ...shot })) : [];
+  if (flying.length > 0 || shooters.length > 0) {
+    const bySlot = new Map<number, Car>();
+    for (const car of live) bySlot.set(car.slot, car);
+    for (const shot of flying) {
+      const target = bySlot.get(shot.to);
+      if (target) {
+        shot.tx = target.x;
+        shot.ty = target.y;
+      }
+    }
+    // Due this tick: a hit if the target is still fair game; hit or miss, the shot is over.
+    const pending: Shot[] = [];
+    for (const shot of flying) {
+      if (shot.due > tick) {
+        pending.push(shot);
+        continue;
+      }
+      const target = bySlot.get(shot.to);
+      const hit = target !== undefined && validTarget(target, tick);
+      if (hit) {
+        target.speed = target.vx = target.vy = target.turn = target.steer = 0;
+        target.boostTicks = target.oilTicks = 0;
+        target.resetTicks = reset;
+        target.immuneUntil = tick + reset + BONUS.immuneTicks;
+      }
+      changes.arrivals.push({
+        kind: shot.kind,
+        to: shot.to,
+        at: shot.at,
+        hit,
+        x: hit ? target.x : shot.tx,
+        y: hit ? target.y : shot.ty,
+      });
+    }
+    flying = pending;
+    if (shooters.length > 0) {
+      // Worked out once per car, and only on a tick that locks a shot.
+      const covered = live.map((car) => progress(car, track));
+      const reserved = new Set(flying.map((shot) => shot.to));
+      shooters.sort((a, b) => (live[a] as Car).slot - (live[b] as Car).slot);
+      for (const s of shooters) {
+        const owner = live[s] as Car;
+        let target: Car | undefined;
+        let nearest = 0;
+        for (let i = 0; i < live.length; i += 1) {
+          const rival = live[i] as Car;
+          const gap = (covered[i] as number) - (covered[s] as number);
+          if (gap <= 0 || gap > BONUS.range || reserved.has(rival.slot)) continue;
+          if (target && (gap > nearest || (gap === nearest && rival.slot > target.slot))) continue;
+          if (validTarget(rival, tick)) {
+            target = rival;
+            nearest = gap;
+          }
+        }
+        if (!target) continue;
+        reserved.add(target.slot);
+        const { x, y } = owner;
+        const due = tick + BONUS.rocketTicks;
+        flying.push({
+          kind: 'rocket',
+          from: owner.slot,
+          to: target.slot,
+          at: tick,
+          due,
+          x,
+          y,
+          tx: target.x,
+          ty: target.y,
+        });
+        changes.shots.push({
+          kind: 'rocket',
+          from: owner.slot,
+          to: target.slot,
+          x,
+          y,
+          at: tick,
+          due,
+        });
+      }
+    }
+  }
+
+  // After the rockets: a car's last move in the air still dodges one. A timer granted this tick
+  // is not counted down, so it lasts exactly its moves.
+  for (let i = 0; i < live.length; i += 1) {
+    const car = live[i] as Car;
+    if ((aloft[i] as number) & 1) car.jumpTicks = (car.jumpTicks ?? 1) - 1;
+    if ((aloft[i] as number) & 2) car.flightTicks = (car.flightTicks ?? 1) - 1;
+  }
+
+  const next: RaceState = { ...state, cars, tick, firstFinish, shots: flying };
+  if (over(next, config)) {
+    next.results = raceResults(next, track, config);
+    // The race is decided: a rocket still in the air has nobody left to hit and says nothing.
+    next.shots = [];
+  }
   return { state: next, changes };
 }

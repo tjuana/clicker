@@ -1,4 +1,3 @@
-import { FINISHED } from '@clicker/game';
 import type { RaceDeltaMessage, RaceFullMessage } from '@clicker/protocol';
 
 /** Numbers per car in a delta: slot, x, y, heading, speed, lap, flags. */
@@ -14,6 +13,9 @@ export interface RaceCar {
   lap: number;
   flags: number;
 }
+
+/** A rocket in flight, as a `full` lists it and a `shot` event announces it. */
+export type Shot = RaceFullMessage['shots'][number];
 
 /** What a car keeps for the whole race; a delta does not repeat it. */
 export interface CarInfo {
@@ -39,6 +41,8 @@ export interface RaceModel {
   order: number[];
   /** The latest state of every car, keyed by slot. */
   cars: Map<number, RaceCar>;
+  /** Rockets in flight at the last full; the scene seeds its rockets from it when it changes. */
+  shots: Shot[];
 }
 
 /** Starts over from a full message. Cars arrive in race order; they are keyed by slot, not by place. */
@@ -62,8 +66,7 @@ export function fromFull(full: RaceFullMessage): RaceModel {
       heading: car.heading,
       speed: car.speed,
       lap: car.lap,
-      // A full says nothing of grass or contact: the next delta does.
-      flags: car.finish !== null ? FINISHED : 0,
+      flags: car.flags,
     });
   }
   return {
@@ -74,6 +77,7 @@ export function fromFull(full: RaceFullMessage): RaceModel {
     info,
     order,
     cars,
+    shots: full.shots,
   };
 }
 

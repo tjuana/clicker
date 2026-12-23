@@ -4,14 +4,18 @@ import { useEffect, useMemo, useRef } from 'react';
 import { InstancedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarInfo } from '../race/model';
+import { playback } from '../race/playback';
 import { useRace } from '../race/store';
+import type { RaceTimeline } from '../race/timeline';
 import { useClient } from '../store';
 import { useDriverLabels } from './driver-labels';
-import { createLandingGear } from './flight';
+import { createLandingGear } from './landing-gear';
 import { createPool } from './particles';
 import { bakeCar, chasePlace, paintBodies, poseCars } from './race-cars';
 import { createRaceEffects } from './race-effects';
-import { ASSETS, CAR, CHASE, DUST, OVERVIEW, SPARKS } from './race-look';
+import { ASSETS, CAR, CHASE, CONFETTI, DUST, OVERVIEW, SPARKS } from './race-look';
+import { createRocketMesh, drawRockets } from './rocket-mesh';
+import { createRockets, createShotEffects } from './shots';
 
 const CAR_URL = `${ASSETS}/monolith-bolid.glb`;
 
@@ -78,8 +82,8 @@ export function Racers() {
     const { model, timeline } = useRace.getState();
     const sample = timeline?.sample(performance.now()) ?? null;
     if (model === null || sample === null) return;
-    gear.update(sample, delta);
-    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid);
+    gear.update(sample, delta, timeline?.renderTick(performance.now()) ?? 0);
+    poseCars(meshes, sample, gear.lift, gear.roll, gear.skid, gear.pitch);
     if (sample.count === 0) return;
 
     const you = useClient.getState().you;
@@ -98,7 +102,14 @@ export function Racers() {
     if (car === undefined) return;
 
     const camera = state.camera;
-    chasePlace(car.x / TILE, car.y / TILE, (car.heading / TURN) * 2 * Math.PI, stand, target);
+    chasePlace(
+      car.x / TILE,
+      car.y / TILE,
+      (car.heading / TURN) * 2 * Math.PI,
+      stand,
+      target,
+      (gear.jump[car.slot] ?? 0) * CHASE.jumpRise,
+    );
     if (!engaged.current) {
       // The first sight of a car: start behind it rather than fly in from the overview.
       engaged.current = true;
@@ -136,34 +147,87 @@ export function Racers() {
 /** Pool sizes: the longest life times the busiest rate for a full grid, with room to spare. */
 const DUST_CAPACITY = 1024;
 const SPARK_CAPACITY = 512;
+/** Ten blasts' worth of pieces: more than a crowd's crackers within one second. */
+const CONFETTI_CAPACITY = 500;
 
-/** Dust and sparks, driven by the same timeline sample the cars are drawn from. */
+/**
+ * Dust and sparks, driven by the same timeline sample the cars are drawn from, and the effects of
+ * the race's shots and bursts: rockets, their smoke and reticle, the hit's flash, the cracker's
+ * confetti. Rocket mesh and confetti pool are always drawn, so the frame's draw calls do not move.
+ */
 export function RaceEffects() {
-  const { pools, fx } = useMemo(() => {
+  const { pools, fx, shots, rockets, rocketMesh } = useMemo(() => {
     const dust = createPool(DUST_CAPACITY, DUST);
     const sparks = createPool(SPARK_CAPACITY, SPARKS);
-    return { pools: { dust, sparks }, fx: createRaceEffects({ dust, sparks }, Math.random) };
+    const confetti = createPool(CONFETTI_CAPACITY, CONFETTI);
+    const rockets = createRockets();
+    return {
+      pools: { dust, sparks, confetti },
+      fx: createRaceEffects({ dust, sparks }, Math.random),
+      shots: createShotEffects({ smoke: dust, sparks, confetti }, rockets, Math.random),
+      rockets,
+      rocketMesh: createRocketMesh(),
+    };
   }, []);
   useEffect(
     () => () => {
       pools.dust.dispose();
       pools.sparks.dispose();
+      pools.confetti.dispose();
+      rocketMesh.geometry.dispose();
+      (rocketMesh.material as { dispose(): void }).dispose();
+      rocketMesh.dispose();
     },
-    [pools],
+    [pools, rocketMesh],
   );
   const start = useMemo(() => performance.now(), []);
+  /** What the rockets were last seeded from and which race's clock they are on. */
+  const seen = useRef<{ shots: unknown; timeline: RaceTimeline | null }>({
+    shots: null,
+    timeline: null,
+  });
   useFrame((_, delta) => {
     const at = performance.now();
     const now = (at - start) / 1000;
-    const sample = useRace.getState().timeline?.sample(at) ?? null;
+    const { model, timeline } = useRace.getState();
+    const sample = timeline?.sample(at) ?? null;
     if (sample !== null) fx.update(sample, now, delta);
+    if (model === null || timeline === null || sample === null) {
+      rockets.live.length = 0;
+      seen.current.shots = null;
+      seen.current.timeline = null;
+    } else {
+      // Another race has its own tick numbers; its rockets are not these.
+      if (seen.current.timeline !== timeline) {
+        rockets.live.length = 0;
+        seen.current.timeline = timeline;
+      }
+      // A full (changed list) carries the rockets in flight: seed them once, not every frame.
+      if (seen.current.shots !== model.shots) {
+        seen.current.shots = model.shots;
+        rockets.seed(model.shots);
+      }
+      const tick = timeline.renderTick(at);
+      shots.update(
+        playback.due(tick),
+        sample,
+        tick,
+        now,
+        Math.min(delta, CHASE.maxDt),
+        model.tickMs / 1000,
+      );
+    }
+    drawRockets(rocketMesh, rockets.live);
     pools.dust.tick(now);
     pools.sparks.tick(now);
+    pools.confetti.tick(now);
   });
   return (
     <>
       <primitive object={pools.dust.mesh} />
       <primitive object={pools.sparks.mesh} />
+      <primitive object={pools.confetti.mesh} />
+      <primitive object={rocketMesh} />
     </>
   );
 }

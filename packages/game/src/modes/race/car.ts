@@ -13,6 +13,14 @@ export interface Car {
   boostTicks?: number;
   oilTicks?: number;
   resetTicks?: number;
+  /** Moves left in the air after a ramp. */
+  jumpTicks?: number;
+  /** The last tick of immunity after a loss of control (spec, "Immunity"). */
+  immuneUntil?: number;
+  /** A cracker's shove: the whole vector, and how many of its moves are done. */
+  shoveX?: number;
+  shoveY?: number;
+  shoveStep?: number;
   slot: number;
   /** The id other players see; the secret one never reaches the rules. */
   publicId: string;
@@ -136,6 +144,23 @@ export function driveClassic(car: Car, track: Track, config: RaceConfig): number
   return moved.crossed + settled.crossed;
 }
 
+/**
+ * One move of a car in the air after a ramp: no keys, no acceleration, no drag and no grass, just
+ * `speed` along the nose with the same truncation as `driveClassic`. The walk and the wall still
+ * apply, so a wall may turn the nose and cost speed. The same for both handlings: the caller keeps
+ * the grip velocity in line with the result. Returns the start-line crossings, as `drive` does.
+ */
+export function driveAir(car: Car, track: Track, config: RaceConfig): number {
+  car.x += Math.trunc((car.speed * cos(car.heading)) / ONE);
+  car.y += Math.trunc((car.speed * sin(car.heading)) / ONE);
+  const moved = walk(track, car.piece, car.x, car.y);
+  car.piece = moved.piece;
+  if (!wall(car, track, config)) return moved.crossed;
+  const settled = walk(track, car.piece, car.x, car.y);
+  car.piece = settled.piece;
+  return moved.crossed + settled.crossed;
+}
+
 /** The deeper of the capsule's two ends against the wall, or null when clear; classic and grip both walls start here. */
 export function contact(
   car: Car,
@@ -191,7 +216,8 @@ function wall(car: Car, track: Track, config: RaceConfig): boolean {
       Math.trunc((cos(car.heading) * cos(tangent) + sin(car.heading) * sin(tangent)) / ONE),
     ),
   );
-  car.speed = Math.trunc((car.speed * Math.abs(dot)) / ONE);
+  // `+ 0`: a reversing car truncating to nothing would otherwise keep a negative zero in the state.
+  car.speed = Math.trunc((car.speed * Math.abs(dot)) / ONE) + 0;
   const target = dot >= 0 ? tangent : tangent + TURN / 2;
   const diff = ((target - car.heading + TURN / 2) & (TURN - 1)) - TURN / 2;
   // Truncated, not rounded: rounding sends +2 to 1 and -2 to 0, so the nose would turn for one

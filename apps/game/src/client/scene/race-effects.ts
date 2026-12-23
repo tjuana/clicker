@@ -1,6 +1,6 @@
-import { AT_WALL, FLYING, ON_GRASS, RESETTING, TILE, TOUCHING, TURN } from '@clicker/game';
+import { AT_WALL, FLYING, JUMPING, ON_GRASS, RESETTING, TILE, TOUCHING, TURN } from '@clicker/game';
 import { MAX_SLOTS, type Sample } from '../race/timeline';
-import { CHASE, DUST, SPARKS } from './race-look';
+import { CHASE, DUST, JUMP, SPARKS } from './race-look';
 
 export interface Spawner {
   spawn(
@@ -27,6 +27,8 @@ const SPEED = 30 / 4096;
 export function createRaceEffects(pools: { dust: Spawner; sparks: Spawner }, random: () => number) {
   /** Per slot, whether it was touching at the last update; kept while the slot is away. */
   const touching = new Uint8Array(MAX_SLOTS);
+  /** Likewise whether it was in a jump, so that the frame the jump ends can be told. */
+  const jumping = new Uint8Array(MAX_SLOTS);
   let dustDebt = 0;
   let sparkDebt = 0;
 
@@ -42,6 +44,23 @@ export function createRaceEffects(pools: { dust: Spawner; sparks: Spawner }, ran
       SPARKS.size,
       now,
     );
+  }
+
+  /** The cloud of a landing, all at once: the whole of the six ticks the spec gives it. */
+  function landing(x: number, z: number, c: number, s: number, v: number, now: number): void {
+    for (let n = 0; n < JUMP.landingPuffs; n += 1) {
+      pools.dust.spawn(
+        x - c * 0.1,
+        DUST.size / 2,
+        z - s * 0.1,
+        c * v * 0.15 + (random() - 0.5) * 0.5,
+        0.1 + random() * 0.15,
+        s * v * 0.15 + (random() - 0.5) * 0.5,
+        DUST.life,
+        DUST.size,
+        now,
+      );
+    }
   }
 
   return {
@@ -64,7 +83,10 @@ export function createRaceEffects(pools: { dust: Spawner; sparks: Spawner }, ran
         const x = car.x / TILE;
         const z = car.y / TILE;
         const v = car.speed * SPEED;
-        if ((car.flags & (ON_GRASS | FLYING)) === ON_GRASS && car.speed >= DUST.minSpeed) {
+        if (
+          (car.flags & (ON_GRASS | FLYING | JUMPING)) === ON_GRASS &&
+          car.speed >= DUST.minSpeed
+        ) {
           for (let n = 0; n < dustN; n += 1) {
             pools.dust.spawn(
               x - c * 0.12,
@@ -82,6 +104,9 @@ export function createRaceEffects(pools: { dust: Spawner; sparks: Spawner }, ran
         if ((car.flags & AT_WALL) !== 0 && car.speed >= SPARKS.minSpeed) {
           for (let n = 0; n < sparkN; n += 1) spark(x, z, c, s, v, now);
         }
+        const air = (car.flags & JUMPING) !== 0 ? 1 : 0;
+        if (air === 0 && jumping[car.slot] === 1) landing(x, z, c, s, v, now);
+        jumping[car.slot] = air;
         const now1 = (car.flags & (TOUCHING | RESETTING)) !== 0 ? 1 : 0;
         if (now1 === 1 && touching[car.slot] === 0) {
           for (let n = 0; n < SPARKS.burst; n += 1) spark(x, z, c, s, v, now);

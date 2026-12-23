@@ -51,6 +51,7 @@ export const strings = {
   ringRace: {
     joystick: 'Drag up to accelerate, down to brake, left or right to steer',
     flight: 'Flight',
+    incoming: 'A rocket is coming at you',
     speed: 'Speed',
     reverse: 'Reverse',
     laps: 'Laps',

@@ -7,6 +7,8 @@ export const GIFT_COLOURS: Record<PadKind, string> = {
   flight: '#62edff',
   oil: '#ffb039',
   rocket: '#ff6350',
+  ramp: '#ffd84a',
+  cracker: '#ff4fd8',
 };
 
 export interface GiftSpot {

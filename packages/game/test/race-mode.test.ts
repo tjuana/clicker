@@ -122,6 +122,14 @@ describe('the race mode', () => {
     expect(RACE.laps).toBe(3);
   });
 
+  it('drops rockets in flight when the race ends without a last tick, by deadline or desertion', () => {
+    const flying = {
+      ...build(ids, humans),
+      shots: [{ kind: 'rocket', from: 0, to: 1, x: 0, y: 0, tx: 5, ty: 5, at: 10, due: 20 }],
+    } as RaceState;
+    expect(raceMode.finish(flying, {}).shots).toEqual([]);
+  });
+
   it('writes the players’ names into the results, so a player who leaves keeps theirs', () => {
     const finished = raceMode.finish(build(['1', '2'], new Set(['1', '2'])), {
       '1': 'Ann',

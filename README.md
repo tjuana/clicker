@@ -29,7 +29,10 @@ drawn from the rules' own geometry, with textured asphalt and grass under a real
 S / ↓ brake, A / D or the arrows steer; on a phone, drag the stick up for gas, down to brake and sideways to steer. Brake before tight bends. Classic widens the turning
 circle at speed and Grip lets the tyres slide. Starting positions are shuffled each race and the
 rear rows get a short launch boost. Temporary pads change lanes and type during the race. Green
-gives turbo, blue flies over other cars, orange spills oil and red flips a nearby rival ahead.
+gives turbo, blue flies over other cars, orange spills oil, yellow is a ramp that throws you over
+the pack, magenta is a cracker that spins and shoves the two nearest rivals, and red fires a rocket
+at the car ahead: it flies for 0.4 s, so a jump or a flight dodges it, and its target sees a symbol
+and hears a whistle. A car that spun or was hit cannot lose control again for two seconds.
 Dressed for Christmas: every pad carries a gift in its colour, snow falls, and a sleigh bell rings when you
 take one. Pads work only once you have crossed the start line. The lobby and race count connected people separately from bots. The star marks the fastest lap.
 
@@ -77,7 +80,7 @@ single deploy.
 A game is a directory under `packages/game/src/modes/` behind the `Mode` interface — derived from
 the clicker and the light cycles once both existed — plus its schemas in `packages/protocol` and its
 screens on the client. It does not touch the room, the message envelope or the lobby. Input travels
-as a generic `input` command only the mode interprets, and a protocol version (now 8) tells an old
+as a generic `input` command only the mode interprets, and a protocol version (now 9) tells an old
 tab to reload instead of letting it misread a message in silence.
 
 What comes next is in [docs/superpowers/specs](docs/superpowers/specs/): proposals for a textured
@@ -109,9 +112,9 @@ pnpm --filter @clicker/app run deploy     # build and publish to Cloudflare
 
 | Part | State |
 |---|---|
-| Game rules (`packages/game`) | clicker, light cycles and the race, 580 tests |
-| Wire format (`packages/protocol`) | version 8, 143 tests |
-| Room server and client (`apps/game`) | 428 tests, including integration tests in the Workers runtime |
+| Game rules (`packages/game`) | clicker, light cycles and the race, 700 tests |
+| Wire format (`packages/protocol`) | version 9, 146 tests |
+| Room server and client (`apps/game`) | 484 tests, including integration tests in the Workers runtime |
 | End to end | a clicker round, a light-cycle round against bots, walls on a key, a race, the track picker, and the draw calls of a frame, desktop and phone |
 | Deploy | every push to `main`, through Cloudflare Workers Builds |
 

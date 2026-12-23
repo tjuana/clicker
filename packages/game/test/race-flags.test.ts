@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ROOM_SETTINGS } from '../src/modes/cycles/config';
 import { AT_WALL, carFlags, FINISHED, ON_GRASS, raceMode, TOUCHING } from '../src/modes/race';
 import { TILE } from '../src/modes/race/fixed';
+import { JUMPING } from '../src/modes/race/flight';
 import { TRACKS } from '../src/modes/race/tracks';
 import { config as gameConfig } from './support';
 
@@ -63,6 +64,17 @@ describe('the flags of a car', () => {
     const car = grid().cars[0] as NonNullable<ReturnType<typeof grid>['cars'][0]>;
     expect(carFlags(grid(), { ...car, touch: 2 }) & 8).toBe(8);
     expect(carFlags(grid(), { ...car, touch: 0 }) & 8).toBe(0);
+  });
+});
+
+describe('the jumping flag', () => {
+  it('is bit 8 and is set exactly while a ramp jump has moves left', () => {
+    const base = grid();
+    const car = base.cars[0] as NonNullable<(typeof base.cars)[0]>;
+    expect(JUMPING).toBe(256);
+    expect(carFlags(base, { ...car, jumpTicks: 5 }) & JUMPING).toBe(JUMPING);
+    expect(carFlags(base, { ...car, jumpTicks: 0 }) & JUMPING).toBe(0);
+    expect(carFlags(base, car) & JUMPING).toBe(0);
   });
 });
 

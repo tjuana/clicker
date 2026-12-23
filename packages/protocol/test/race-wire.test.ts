@@ -258,7 +258,14 @@ describe('the race full', () => {
       type: 'stepped',
       tick: 9,
       mode: 'race',
-      changes: { laps: [{ slot: 0, lap: 1, time: null, best: null }], finished: [], bumped: [] },
+      changes: {
+        laps: [{ slot: 0, lap: 1, time: null, best: null }],
+        finished: [],
+        bumped: [],
+        bursts: [],
+        shots: [],
+        arrivals: [],
+      },
     });
 
     if (delta.mode !== 'race') throw new Error('expected a race delta');
@@ -346,7 +353,14 @@ describe('the race delta', () => {
       type: 'stepped',
       tick: 9,
       mode: 'race',
-      changes: { laps: [{ slot: 1, lap: 2, time: 410, best: 380 }], finished: [0], bumped: [1, 0] },
+      changes: {
+        laps: [{ slot: 1, lap: 2, time: 410, best: 380 }],
+        finished: [0],
+        bumped: [1, 0],
+        bursts: [],
+        shots: [],
+        arrivals: [],
+      },
     });
 
     if (delta.mode !== 'race') throw new Error('expected a race delta');
@@ -410,6 +424,75 @@ describe('the race delta', () => {
     expect(touching).toBeGreaterThan(0);
     expect(total / ticks).toBeLessThan(700);
     expect(largest).toBeLessThan(900);
+  });
+
+  it('carries cracker, rocket and arrival events, and refuses a wrong kind', () => {
+    const { state } = raceRoom(1, 1);
+    const delta = toDelta(state, {
+      type: 'stepped',
+      tick: 9,
+      mode: 'race',
+      changes: {
+        laps: [],
+        finished: [],
+        bumped: [],
+        bursts: [{ kind: 'cracker', slot: 0, x: 5, y: 6, victims: [1, 2] }],
+        shots: [{ kind: 'rocket', from: 0, to: 1, x: 5, y: 6, at: 9, due: 21 }],
+        arrivals: [{ kind: 'rocket', to: 1, at: 21, hit: true, x: 7, y: 8 }],
+      },
+    });
+
+    if (delta.mode !== 'race') throw new Error('expected a race delta');
+    expect(delta.events).toEqual([
+      { type: 'burst', kind: 'cracker', slot: 0, x: 5, y: 6, victims: [1, 2] },
+      { type: 'shot', kind: 'rocket', from: 0, to: 1, x: 5, y: 6, at: 9, due: 21 },
+      { type: 'arrival', kind: 'rocket', to: 1, at: 21, hit: true, x: 7, y: 8 },
+    ]);
+    expect(parseServerMessage(JSON.stringify(delta))).toEqual(delta);
+
+    for (const [i, kind] of [
+      [0, 'rocket'],
+      [1, 'cracker'],
+      [2, 'cracker'],
+    ] as const) {
+      const events = delta.events.map((event, j) => (j === i ? { ...event, kind } : event));
+      expect(parseServerMessage(JSON.stringify({ ...delta, events }))).toBeNull();
+    }
+  });
+
+  it("carries every car's flags and the rockets in flight in a full, and they round-trip", () => {
+    const { state } = raceRoom(1, 1);
+    const race = state.modeState as RaceState;
+    const shot = {
+      kind: 'rocket' as const,
+      from: 0,
+      to: 1,
+      at: 3,
+      due: 15,
+      x: 1,
+      y: 2,
+      tx: 3,
+      ty: 4,
+    };
+    const full = toFull({ ...state, modeState: { ...race, shots: [shot] } });
+
+    if (full?.mode !== 'race') throw new Error('expected a race full');
+    expect(full.shots).toEqual([{ kind: 'rocket', from: 0, to: 1, at: 3, due: 15, x: 1, y: 2 }]);
+    for (const car of full.cars) expect(Number.isInteger(car.flags)).toBe(true);
+    expect(parseServerMessage(JSON.stringify(full))).toEqual(full);
+    expect(toFull(state)).toMatchObject({ shots: [] });
+  });
+
+  it('reports a jumping car in the flags of the full', () => {
+    const { state } = raceRoom(1, 1);
+    const race = state.modeState as RaceState;
+    const jumping = {
+      ...state,
+      modeState: { ...race, cars: race.cars.map((car) => ({ ...car, jumpTicks: 4 })) },
+    };
+    const full = toFull(jumping);
+    if (full?.mode !== 'race') throw new Error('expected a race full');
+    for (const car of full.cars) expect(car.flags & 256).toBe(256);
   });
 
   it('carries the protocol version', () => {

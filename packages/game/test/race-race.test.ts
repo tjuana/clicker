@@ -383,6 +383,33 @@ describe('the step', () => {
     expect(moving).toEqual(before);
   });
 
+  it('starts a new grid with no airtime, immunity, shove or shot left over', () => {
+    const dirty = field(2);
+    const before = {
+      ...dirty,
+      shots: [
+        { kind: 'rocket' as const, from: 0, to: 1, at: 3, due: 15, x: 1, y: 2, tx: 3, ty: 4 },
+      ],
+      cars: dirty.cars.map((c) => ({
+        ...c,
+        jumpTicks: 9,
+        immuneUntil: 500,
+        shoveX: 7,
+        shoveY: -7,
+        shoveStep: 4,
+      })),
+    };
+    const fresh = startRace(before, track, RACE);
+    expect(fresh.shots).toEqual([]);
+    for (const car of fresh.cars) {
+      expect(car.jumpTicks ?? 0).toBe(0);
+      expect(car.immuneUntil ?? 0).toBe(0);
+      expect(car.shoveX ?? 0).toBe(0);
+      expect(car.shoveY ?? 0).toBe(0);
+      expect(car.shoveStep ?? 0).toBe(0);
+    }
+  });
+
   it('does nothing once the race is over', () => {
     const racing = {
       ...field(2),
@@ -392,7 +419,14 @@ describe('the step', () => {
       const ended = { ...racing, ...over_ };
       const { state, changes } = stepRace(ended, track, RACE);
       expect(state).toEqual(ended);
-      expect(changes).toEqual({ laps: [], finished: [], bumped: [] });
+      expect(changes).toEqual({
+        laps: [],
+        finished: [],
+        bumped: [],
+        bursts: [],
+        shots: [],
+        arrivals: [],
+      });
     }
   });
 
@@ -668,7 +702,9 @@ describe('the pickups the server actually deals', () => {
     const owner = state.cars[0] as Car;
     const ahead = project(track, owner.piece, owner.x, owner.y).along + TILE;
     const rival = placed(owner.piece, ahead, { slot: 1, lap: 1, keys: GAS }).cars[0] as Car;
-    const hit = step({ ...state, cars: [owner, rival] });
+    const launched = step({ ...state, cars: [owner, rival] });
+    expect(launched.cars[1]?.resetTicks ?? 0).toBe(0);
+    const hit = advanceDealt(launched, BONUS.rocketTicks);
     expect(hit.cars[1]?.resetTicks).toBe(30);
     const resumed = advanceDealt(hit, 31);
     expect(resumed.cars[1]?.lap).toBe(1);

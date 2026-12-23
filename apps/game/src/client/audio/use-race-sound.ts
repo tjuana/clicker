@@ -4,7 +4,7 @@ import { renderDelay } from '../clock-estimate';
 import { onRaceEvents, useRace } from '../race/store';
 import { useClient } from '../store';
 import { useMuted } from './mute';
-import { BELL, BONK, cueWatch } from './pickup-cues';
+import { BELL, BONK, cueWatch, gatherCues, POP, SKID, THUD, WHISTLE, ZIP } from './pickup-cues';
 import { synth } from './synth';
 
 /** The slot of a public id in a race's info, or -1. */
@@ -21,6 +21,9 @@ function slotOf(id: string | null): number {
  * the newest tick of the race model: React renders are for the HUD, not for sixty updates a second.
  */
 export function useRaceSound(gas: () => boolean): void {
+  // What the events said to the own car since the last frame; the frame loop resolves it together
+  // with the flag edges, so that one frame makes at most one impact sound.
+  const heard = useRef(0);
   // The loop below is made once; this keeps it reading the caller's latest getter.
   const gasRef = useRef(gas);
   gasRef.current = gas;
@@ -57,11 +60,17 @@ export function useRaceSound(gas: () => boolean): void {
       // the server's other answers it is put back by the render delay, so it lands with the picture.
       const model = useRace.getState().model;
       const own = slot >= 0 ? model?.cars.get(slot) : undefined;
-      const cues = watch(own?.flags, running);
+      const cues = watch(own?.flags, running, heard.current);
+      heard.current = 0;
       if (cues !== 0) {
         const delay = model === null || model === undefined ? 0 : renderDelay(model.tickMs) / 1000;
         if (cues & BELL) synth.bell(delay);
         if (cues & BONK) synth.bonk(delay);
+        if (cues & THUD) synth.landing(delay);
+        if (cues & POP) synth.pop(delay);
+        if (cues & SKID) synth.skid(delay);
+        if (cues & ZIP) synth.zip(delay);
+        if (cues & WHISTLE) synth.whistle(delay);
       }
       const ratio =
         car === undefined || (car.flags & FINISHED) !== 0
@@ -87,6 +96,8 @@ export function useRaceSound(gas: () => boolean): void {
     // A hidden tab runs no frames, and a held note would drone on: let go until frames come back.
     const onHidden = (): void => {
       if (document.visibilityState === 'hidden') synth.engineOff();
+      // What was heard before the tab hid, or while it was away, is old news on either edge.
+      heard.current = 0;
     };
     frame = requestAnimationFrame(loop);
     document.addEventListener('visibilitychange', onHidden);
@@ -104,8 +115,9 @@ export function useRaceSound(gas: () => boolean): void {
         if (model === null) return;
         const own = slotOf(useClient.getState().you);
         const delay = renderDelay(model.tickMs) / 1000;
+        heard.current = gatherCues(heard.current, document.hidden, events, own);
         for (const event of events) {
-          if (event.slot !== own) continue;
+          if (!('slot' in event) || event.slot !== own) continue;
           // The crossing that ends the race reports lap `laps + 1`; the chord answers that one.
           if (event.type === 'lap' && event.lap <= model.laps) synth.lap(delay);
           if (event.type === 'finished') synth.finish(delay);
