@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** settle three of the five questions plan 16 left with the owner, on his "го делать" of
+**Goal:** settle three of the five questions plan 16 left with the owner, on his "let’s do it" of
 2026-10-29: `measure` at both pixel densities, the arena's composer without multisampling on
 dense screens, and the clicker's heartbeat applying time so a late alarm cannot leave the room in
 a countdown that has ended.

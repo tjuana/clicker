@@ -7,7 +7,7 @@
 **Goal:** the race car sounds like a car: a recorded engine, pitched by revs, through four gears,
 brighter on the gas.
 
-**Why:** the owner, 2026-11-28: "звук стремный у тачек". Today the engine is two sawtooths a few
+**Why:** the owner, 2026-11-28: "the cars sound awful". Today the engine is two sawtooths a few
 cents apart, 48 → 158 Hz with speed through a low-pass: a vacuum cleaner, no gears, no firing.
 
 **Architecture:** client only. A looping `AudioBufferSourceNode` on a CC0 recording replaces the
@@ -23,7 +23,7 @@ the wire and the scene are untouched.
 
 On 2026-11-29 the owner listened to nine CC0 engine recordings and the current synth on a bench
 page that drove each one through the race's own acceleration (top speed in 2.4 s) and four gears
-(https://claude.ai/artifact/HcVh98zJHLhto84fPnA6HC). He chose the Mini Cooper, "миникупр норм", at
+(https://claude.ai/artifact/HcVh98zJHLhto84fPnA6HC). He chose the Mini Cooper, "the Mini Cooper works for me", at
 the bench's default top pitch of 2.8×. The file in `apps/game/public/audio/engine-mini.wav` is the
 exact loop he heard; its source and licence are in that directory's `CREDITS.md`.
 

@@ -269,7 +269,7 @@ Android exposes `EXT_disjoint_timer_query_webgl2` is unverified, and `measure` i
 
 The exercises, in the order the owner chose on 2026-10-27. He writes each one; `qa` writes its red
 test first wherever an honest one exists; the frame meter measures it before and after, and the
-row above gets a sibling. *Plan 16, 2026-10-29:* on the owner's "делай все по порядку" agents wrote
+row above gets a sibling. *Plan 16, 2026-10-29:* on the owner's "do everything in order" agents wrote
 exercises 1 to 4 instead, in this order, each with its row above; 5 to 8 are next. A, B and C
 change the arena's picture and come from the
 [arena-by-the-book design](2026-10-27-arena-by-the-book-design.md); their pictures are taken with

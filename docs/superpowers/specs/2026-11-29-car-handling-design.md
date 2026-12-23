@@ -45,7 +45,7 @@ car is slow to recover, and four rules of today's model are why:
 |---|---|
 | Model | **A kinematic bicycle on tyres with a grip limit** (the owner, 2026-11-29). Velocity is its own vector; the nose turns along a radius set by the wheel; the tyres pull the velocity towards the nose up to a limit, past which the car slides. |
 | Walls | The wall takes only the part of the velocity going into it, with a small bounce; the car slides along it; its nose is never turned round. |
-| Comparing | Old and new handling side by side in the lobby. **Both stay** (the owner, 2026-12-02: "обе физики оставь"): the host picks one per race; `classic` is the default. |
+| Comparing | Old and new handling side by side in the lobby. **Both stay** (the owner, 2026-12-02: "keep both handling models"): the host picks one per race; `classic` is the default. |
 | Prediction | The client will predict its own car with the same rules, **after** this spec, in its own plan (the owner, 2026-11-29). The physics is designed so that is possible: integer, deterministic, one car's step independent of anything but the track and the other cars' positions. |
 | The car model | Codex is replacing the car model in the client. The capsule (`radius`, `reach`) is fitted to the new model when it lands on `main`, not before; nothing here touches the client's scene. |
 

@@ -132,7 +132,7 @@ server.ts}`, `apps/game/src/worker/room.ts`, their tests.
 ### Task 6 — dropped
 
 Both handlings stay as a lasting lobby choice, `classic` by default (the owner, 2026-12-02:
-"обе физики оставь").
+"keep both handling models").
 
 ---
 

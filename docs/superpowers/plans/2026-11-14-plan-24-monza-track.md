@@ -211,7 +211,7 @@ store's settings actions (where `setSpeed` is sent), `apps/game/src/client/strin
   of the app suite (a different test each time); alone it passes 26 of 26 every time. The new room
   tests add load. The fix is on the owner's branch `claude/magical-rosalind-0a3412`.
 
-- **Task 7: the owner chose 2×** ("можно шире", 2026-11-28). The `monza()` factory went with the
+- **Task 7: the owner chose 2×** ("it could be wider", 2026-11-28). The `monza()` factory went with the
   second width, the picker's width suffix with the need to tell two Monzas apart, and the e2e's
   width assertions with it. The protocol stays at 5: it was bumped in this plan and never
   deployed, so no client knows the old ids, and a stored dev room on `monza15` races on the

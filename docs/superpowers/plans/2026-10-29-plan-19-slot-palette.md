@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** settle plan 17's open question (3), "a lit bike's rims glow on only half the palette", on
-the owner's word of 2026-10-29 ("цвет в байках чет так себе"): twelve hues that are far apart,
+the owner's word of 2026-10-29 ("the bike colors are a bit underwhelming"): twelve hues that are far apart,
 and every bike as bright as every other.
 
 **Architecture:** one list of slot hexes for the HUD and the scene; the scene's glowing things —

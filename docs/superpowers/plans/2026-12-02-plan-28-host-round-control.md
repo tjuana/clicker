@@ -5,7 +5,7 @@
 **Goal:** the host can end a round early — everyone back in the lobby — or start it again at once,
 in every game, with a confirming second tap.
 
-**Why:** the owner, 2026-12-02: "выхода не хватает из гонки у админа или рестарта". A race runs
+**Why:** the owner, 2026-12-02: "the host needs a way to leave or restart the race". A race runs
 until every car finishes or five minutes pass; a light-cycle round is three minutes. Nothing lets
 the host cut either short.
 
